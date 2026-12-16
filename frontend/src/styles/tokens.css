@@ -1,0 +1,57 @@
+/* frontend/src/styles/tokens.css */
+/* Design Tokens —— 主题：深海港湾 · 夜色中的集装箱码头。暗色为默认主题。 */
+:root {
+  /* 颜色 */
+  --bg-0: #050d18;
+  --bg-1: #0a1a2c;
+  --surface: rgba(255, 255, 255, 0.035);
+  --surface-hover: rgba(255, 255, 255, 0.06);
+  --border: rgba(148, 197, 255, 0.1);
+  --border-strong: rgba(148, 197, 255, 0.22);
+  --text-1: #e8f1fb;
+  --text-2: #93a7bf;
+  --text-3: #5b6f88;
+  --accent: #ff8a3d; /* 集装箱橙：主按钮、当前插入元素、关键数字 */
+  --teal: #2dd4bf; /* 海港青：增长、成功、快速排序 */
+  --sky: #38bdf8; /* 航标蓝：链接、信息、插入排序 */
+  --danger: #f87171; /* 下降、错误 */
+  --gold: #f5c451;
+  --silver: #c9d3dd;
+  --bronze: #d08b5b;
+
+  /* 同一批颜色的 RGB 三元组：供 Tailwind 的透明度修饰符（bg-accent/10 等）使用 */
+  --bg-0-rgb: 5 13 24;
+  --bg-1-rgb: 10 26 44;
+  --surface-rgb: 255 255 255;
+  --border-rgb: 148 197 255;
+  --text-1-rgb: 232 241 251;
+  --text-2-rgb: 147 167 191;
+  --text-3-rgb: 91 111 136;
+  --accent-rgb: 255 138 61;
+  --teal-rgb: 45 212 191;
+  --sky-rgb: 56 189 248;
+  --danger-rgb: 248 113 113;
+  --gold-rgb: 245 196 81;
+  --silver-rgb: 201 211 221;
+  --bronze-rgb: 208 139 91;
+
+  /* 形状与阴影 */
+  --radius-card: 16px;
+  --radius-control: 10px;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 20px 40px -24px rgba(0, 0, 0, 0.6);
+
+  /* 字体 */
+  --font-sans:
+    'Inter', 'Noto Sans SC', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 动效 */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-page: 220ms;
+  --spring-layout: 380 / 32; /* stiffness / damping，仅作说明，实际值写在组件里 */
+
+  /* 图表固定配色 */
+  --chart-quick: var(--teal);
+  --chart-insertion: var(--sky);
+  --chart-reference: var(--text-3);
+}

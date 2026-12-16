@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PortRank · 港口货物吞吐量统计与排名系统</title>
+<style>
+/* ============================================================
+   PortRank 答辩演示 · 深海港湾 Harbor Night
+   ============================================================ */
+:root{
+  --bg-0:#050d18; --bg-1:#0a1a2c;
+  --text-1:#e8f1fb; --text-2:#93a7bf; --text-3:#5b6f88;
+  --border:rgba(148,197,255,.10); --border-strong:rgba(148,197,255,.22);
+  --accent:#ff8a3d; --teal:#2dd4bf; --sky:#38bdf8; --danger:#f87171; --gold:#f5c451;
+  --ease:cubic-bezier(.16,1,.3,1);
+  --shadow-card:0 1px 0 rgba(255,255,255,.04) inset,0 20px 40px -24px rgba(0,0,0,.6);
+  --font-sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei","Segoe UI",sans-serif;
+  --font-mono:"SF Mono","JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans SC",monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#03080f;color:var(--text-1);font-family:var(--font-sans);overflow:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3,h4,p,ul,ol,figure{margin:0;padding:0}
+ul{list-style:none}
+b,strong{font-weight:700}
+em{font-style:normal}
+.mono{font-family:var(--font-mono)}
+.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* ---------- stage ---------- */
+#viewport{position:fixed;inset:0;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;overflow:hidden;transform:translate(-50%,-50%) scale(var(--s,1));background:linear-gradient(160deg,var(--bg-0),var(--bg-1))}
+
+/* ---------- background ---------- */
+.bg{position:absolute;inset:0;pointer-events:none}
+.glow{position:absolute;border-radius:50%;filter:blur(90px);animation:drift 22s ease-in-out infinite alternate}
+.g-teal{left:-180px;top:-260px;width:760px;height:760px;background:rgba(45,212,191,.13)}
+.g-accent{right:-220px;bottom:-300px;width:860px;height:860px;background:rgba(255,138,61,.12);animation-duration:26s;animation-direction:alternate-reverse}
+.g-sky{left:46%;top:-320px;width:620px;height:620px;background:rgba(56,189,248,.07);animation-duration:18s}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(60px,40px) scale(1.12)}}
+.bg .grid{position:absolute;inset:0;background-image:linear-gradient(rgba(148,197,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(148,197,255,.035) 1px,transparent 1px);background-size:40px 40px;-webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 40%,#000 30%,transparent 100%);mask-image:radial-gradient(ellipse 80% 70% at 50% 40%,#000 30%,transparent 100%)}
+.bg .contour{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:rgba(148,197,255,.05);stroke-width:1.2}
+.beacon{position:absolute;width:3px;height:3px;border-radius:50%;background:var(--c);box-shadow:0 0 9px 1px var(--c);animation:twinkle var(--dur,4s) ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:.1;transform:scale(.8)}50%{opacity:.7;transform:scale(1.3)}}
+.waves{position:absolute;left:0;right:0;bottom:0;height:320px;overflow:hidden}
+.wave-track{position:absolute;left:0;bottom:0;width:3200px;height:320px;animation:wave 30s linear infinite}
+.wave-track.w2{animation-duration:24s;animation-direction:reverse}
+.wave-track.w3{animation-duration:18s}
+.wave-track svg{width:100%;height:100%;display:block}
+@keyframes wave{to{transform:translateX(-1600px)}}
+.vignette{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 52%,rgba(2,6,14,.6) 100%)}
+
+/* ---------- chrome ---------- */
+.chrome{position:absolute;left:84px;right:84px;bottom:28px;height:26px;display:flex;align-items:center;gap:18px;z-index:40;font:500 12.5px var(--font-mono);color:var(--text-3);letter-spacing:.06em}
+.chrome .brand{display:flex;align-items:center;gap:9px;color:var(--text-2);font-weight:700;letter-spacing:.02em}
+.chrome .brand svg{width:20px;height:20px}
+.chrome .chapter{white-space:nowrap}
+.chrome .chapter b{color:var(--accent);font-weight:700;margin-right:8px}
+.chrome .progress{flex:1;height:2px;border-radius:2px;background:rgba(148,197,255,.12);overflow:hidden}
+.chrome .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--sky) 55%,var(--accent));transition:width .8s var(--ease)}
+.chrome .counter{white-space:nowrap}
+.chrome .counter b{color:var(--text-1);font-weight:700}
+.chrome .hint{position:absolute;right:0;bottom:34px;white-space:nowrap;opacity:.75;transition:opacity .6s}
+body.moved .chrome .hint{opacity:0}
+.chrome .hint kbd{display:inline-block;min-width:22px;padding:2px 6px;margin:0 2px;border-radius:5px;border:1px solid var(--border-strong);background:rgba(255,255,255,.05);font:600 11.5px var(--font-mono);color:var(--text-2);text-align:center}
+
+/* ---------- slides ---------- */
+.slide-wrap{display:contents}
+.slide{position:absolute;inset:0;display:flex;flex-direction:column;padding:58px 84px 74px;opacity:0;visibility:hidden;transform:scale(.985);transition:opacity .4s ease,transform .6s var(--ease),visibility 0s linear .6s;z-index:1}
+.slide.active{opacity:1;visibility:visible;transform:none;transition:opacity .55s ease .08s,transform .9s var(--ease) .08s,visibility 0s;z-index:2}
+.slide.leaving{opacity:0;transform:scale(1.012);transition:opacity .38s ease,transform .6s var(--ease),visibility 0s linear .38s}
+.eyebrow{display:flex;align-items:center;gap:14px;font:600 13.5px/1 var(--font-mono);letter-spacing:.18em;color:var(--text-3);text-transform:uppercase}
+.eyebrow .ch{color:var(--accent)}
+.eyebrow .rule{width:46px;height:1px;background:linear-gradient(90deg,var(--accent),transparent)}
+.slide h2{font-size:44px;line-height:1.18;font-weight:700;margin-top:16px;letter-spacing:.005em}
+.slide h2 em,.grad{background:linear-gradient(92deg,#ffc79c 0%,#ff8a3d 52%,#e2651c 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:18.5px;line-height:1.62;color:var(--text-2);margin-top:13px;max-width:1240px}
+.lead b{color:var(--text-1);font-weight:600}
+.body{flex:1;min-height:0;margin-top:28px;position:relative}
+.notes{display:none}
+
+/* ---------- step reveal ---------- */
+[data-step]{opacity:0;transform:translate3d(0,26px,0);filter:blur(7px);transition:opacity .4s ease,transform .4s ease,filter .4s ease}
+[data-step].on{opacity:1;transform:none;filter:none;transition:opacity .75s var(--ease),transform .9s var(--ease),filter .6s var(--ease);transition-delay:calc(var(--d,0)*85ms + 70ms)}
+[data-step][data-anim=left]{transform:translate3d(-40px,0,0)}
+[data-step][data-anim=right]{transform:translate3d(40px,0,0)}
+[data-step][data-anim=scale]{transform:scale(.86)}
+[data-step][data-anim=none]{transform:none}
+[data-step].on[data-anim]{transform:none}
+
+/* ---------- generic pieces ---------- */
+.card{position:relative;border-radius:18px;border:1px solid var(--border);background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02));padding:20px 22px;box-shadow:var(--shadow-card);overflow:hidden}
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(190,220,255,.38),transparent)}
+.card h3{font-size:18.5px;font-weight:600;display:flex;align-items:center;gap:10px}
+.card h3 .ic{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:rgba(255,138,61,.14);color:var(--accent)}
+.card h3 .ic svg{width:15px;height:15px}
+.card p{font-size:15px;line-height:1.68;color:var(--text-2)}
+.grid{display:grid;gap:18px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.row{display:flex;gap:18px}
+.fn{display:inline-block;font:600 13.5px/1.5 var(--font-mono);color:#ffd9bd;background:rgba(255,138,61,.10);border:1px solid rgba(255,138,61,.22);border-radius:7px;padding:1px 7px;white-space:nowrap}
+.fn.t{color:#a5f3e6;background:rgba(45,212,191,.09);border-color:rgba(45,212,191,.24)}
+.fn.s{color:#bae6fd;background:rgba(56,189,248,.09);border-color:rgba(56,189,248,.24)}
+.tag{display:inline-flex;align-items:center;gap:7px;font:600 12.5px/1 var(--font-mono);letter-spacing:.03em;padding:7px 11px;border-radius:999px;border:1px solid var(--border-strong);color:var(--text-2);background:rgba(255,255,255,.04);white-space:nowrap}
+.tag .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.tag.o{color:#ffc79c;border-color:rgba(255,138,61,.35);background:rgba(255,138,61,.09)}
+.tag.t{color:#99f6e4;border-color:rgba(45,212,191,.32);background:rgba(45,212,191,.08)}
+.tag.s{color:#bae6fd;border-color:rgba(56,189,248,.32);background:rgba(56,189,248,.08)}
+.tag.g{color:#fde68a;border-color:rgba(245,196,81,.32);background:rgba(245,196,81,.08)}
+.kv{display:flex;align-items:baseline;gap:10px;font-size:14.5px;color:var(--text-2)}
+.kv b{font:700 15px var(--font-mono);color:var(--text-1)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:7px;font:600 12.5px/1.4 var(--font-mono);background:rgba(255,255,255,.06);border:1px solid var(--border);color:var(--text-2)}
+.bar{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--accent),#ffb26b);transition:width .45s ease}
+.on .bar,.bar.on{width:var(--w);transition:width 1.3s var(--ease) .15s}
+.bar.t{background:linear-gradient(90deg,#14b8a6,var(--teal))}
+.bar.s{background:linear-gradient(90deg,#0ea5e9,var(--sky))}
+.check{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(45,212,191,.16);color:var(--teal);flex:none}
+.check svg{width:12px;height:12px}
+
+/* ---------- code ---------- */
+.codefig{display:flex;flex-direction:column;gap:9px;min-width:0}
+.codefig figcaption{display:flex;align-items:center;gap:9px;font:600 12.5px var(--font-mono);color:var(--text-3);letter-spacing:.03em}
+.codefig figcaption .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.codefig figcaption .ex{margin-left:auto;color:var(--text-3);opacity:.8}
+pre.code{margin:0;position:relative;background:rgba(3,9,19,.82);border:1px solid var(--border);border-radius:16px;padding:16px 0;font:500 15px/1.72 var(--font-mono);color:#c9d9ee;overflow:hidden;box-shadow:var(--shadow-card);counter-reset:ln}
+pre.code.sm{font-size:13px;line-height:1.74;padding:13px 0}
+pre.code .ln{display:block;position:relative;min-height:1.72em;padding-right:16px;white-space:pre;transition:background .5s ease,color .5s ease}
+pre.code .ln::before{counter-increment:ln;content:counter(ln);display:inline-block;width:34px;margin-right:14px;padding-left:10px;text-align:right;color:#3b5073;font-size:12px}
+pre.code.nonum .ln::before{display:none}
+pre.code .ln.hl{background:linear-gradient(90deg,rgba(255,138,61,.17),rgba(255,138,61,0) 88%)}
+pre.code .ln.hl::after{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent)}
+.t-k{color:#ff9d6b}.t-t{color:#7dd3fc}.t-f{color:#fde68a}.t-s{color:#86efac}.t-n{color:#c4b5fd}.t-v{color:#f5c451}.t-c{color:#5f7699;font-style:italic}.t-p{color:#f0abfc}
+
+/* ---------- tables ---------- */
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font:600 12px var(--font-mono);letter-spacing:.1em;color:var(--text-3);text-align:left;padding:0 10px 9px;border-bottom:1px solid var(--border-strong)}
+td{padding:9px 10px;border-bottom:1px solid rgba(148,197,255,.07);color:var(--text-2);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+td.n{font-family:var(--font-mono);font-variant-numeric:tabular-nums;text-align:right;color:var(--text-1);white-space:nowrap}
+td .m{font-family:var(--font-mono);font-size:13px;color:#bae6fd}
+td .m.get{color:#99f6e4}
+td .m.post{color:#ffd9bd}
+td .m.put{color:#fde68a}
+td .m.del{color:#fda4af}
+
+/* ---------- cover ---------- */
+.cover{display:grid;grid-template-columns:minmax(0,1fr) 590px;gap:56px;align-items:center;padding-top:0;padding-bottom:30px}
+.cover .kicker{display:inline-flex;align-items:center;gap:11px;padding:9px 16px;border-radius:999px;border:1px solid var(--border-strong);background:rgba(255,255,255,.04);font:600 13px/1 var(--font-mono);letter-spacing:.16em;color:var(--text-2)}
+.cover .kicker i{width:7px;height:7px;border-radius:50%;background:var(--teal);box-shadow:0 0 10px var(--teal)}
+.cover h1{font-size:68px;line-height:1.15;font-weight:800;margin-top:26px;letter-spacing:.01em}
+.cover h1 span{display:block}
+.cover .sub{font-size:20.5px;line-height:1.72;color:var(--text-2);margin-top:24px;max-width:660px}
+.cover .sub b{color:var(--text-1);font-weight:600}
+.cover .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px}
+.cover .foot{margin-top:34px;font-size:13px;color:var(--text-3);display:flex;gap:10px;align-items:center}
+.cover .foot i{width:4px;height:4px;border-radius:50%;background:var(--text-3)}
+.mock{position:relative;padding:22px 24px 18px}
+.mock-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.mock-head b{font-size:17px;font-weight:600}
+.mock-head span{font:500 12px var(--font-mono);color:var(--text-3)}
+.mock-row{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:12px;height:56px;padding:0 12px;border-radius:12px}
+.mock-row .rk{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font:700 13px var(--font-mono);background:rgba(255,255,255,.07);color:var(--text-2)}
+.mock-row .rk.r1{background:linear-gradient(135deg,#ffe08a,#f5c451);color:#3a2a05}
+.mock-row .rk.r2{background:linear-gradient(135deg,#f4f7fa,#c9d3dd);color:#27313d}
+.mock-row .rk.r3{background:linear-gradient(135deg,#ebb98f,#d08b5b);color:#3a1f0c}
+.mock-row .nm{font-size:15px;color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mock-row .val{font:600 14.5px var(--font-mono);font-variant-numeric:tabular-nums;color:var(--text-1)}
+.mock-row .val small{font-size:11.5px;color:var(--text-3);margin-left:4px;font-weight:500}
+.mock-row .track{position:absolute;left:12px;right:12px;bottom:6px;height:4px;border-radius:4px;background:rgba(148,197,255,.08);overflow:hidden}
+.mock-row.new{background:linear-gradient(90deg,rgba(255,138,61,.16),rgba(255,138,61,.03));box-shadow:inset 0 0 0 1px rgba(255,138,61,.3)}
+.mock-row .badge{position:absolute;right:12px;top:-9px;padding:3px 8px;border-radius:999px;background:var(--accent);color:#1a0d02;font:700 11px var(--font-mono);letter-spacing:.04em}
+.mock-foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font:500 12.5px var(--font-mono);color:var(--text-3)}
+.mock-foot b{color:var(--teal);font-weight:600}
+
+/* ---------- agenda ---------- */
+.agenda{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;height:100%;align-content:center}
+.ag{padding:28px 26px 22px;display:flex;flex-direction:column;height:474px}
+.ag .no{font:800 62px/1 var(--font-mono);background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.16));-webkit-background-clip:text;background-clip:text;color:transparent}
+.ag:nth-child(1) .no{background-image:linear-gradient(180deg,#ffc79c,#ff8a3d)}
+.ag:nth-child(2) .no{background-image:linear-gradient(180deg,#99f6e4,#2dd4bf)}
+.ag:nth-child(3) .no{background-image:linear-gradient(180deg,#bae6fd,#38bdf8)}
+.ag:nth-child(4) .no{background-image:linear-gradient(180deg,#fde68a,#f5c451)}
+.ag h3{font-size:23px;margin-top:18px}
+.ag .dsc{font-size:14px;color:var(--text-3);margin-top:8px;line-height:1.5}
+.ag ul{margin-top:20px;display:flex;flex-direction:column;gap:12px}
+.ag li{font-size:15px;color:var(--text-2);display:flex;gap:10px;align-items:baseline}
+.ag li::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--border-strong);flex:none;transform:translateY(-2px)}
+.ag .pg{margin-top:auto;padding-top:16px;border-top:1px solid var(--border);font:500 12.5px var(--font-mono);color:var(--text-3);letter-spacing:.06em}
+
+/* ---------- icons ---------- */
+.ic-s{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card h3 .ic svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- goals ---------- */
+.pains{flex:0 0 500px;display:flex;flex-direction:column;gap:14px}
+.pain{flex:1;display:flex;flex-direction:column;justify-content:center;padding:16px 22px}
+.pain p{margin-top:8px;font-size:14.5px}
+.pain p b{color:var(--text-1)}
+.pain.ext{border-style:dashed}
+.pain.ext .ic{background:rgba(45,212,191,.14);color:var(--teal)}
+.goals{flex:1;display:flex;flex-direction:column;padding:20px 26px}
+.goal-list{margin-top:10px;flex:1;display:flex;flex-direction:column}
+.goal-list li{display:grid;grid-template-columns:44px 176px minmax(0,1fr);align-items:center;gap:14px;flex:1;border-bottom:1px solid rgba(148,197,255,.07)}
+.goal-list li:last-child{border-bottom:none}
+.goal-list .g{font:800 17px var(--font-mono);color:var(--accent)}
+.goal-list .t{font-size:16.5px;font-weight:600;color:var(--text-1)}
+.goal-list .d{font-size:14.5px;line-height:1.5;color:var(--text-2)}
+
+/* ---------- architecture ---------- */
+.arch{display:flex;flex-direction:column;justify-content:center;gap:16px;height:100%}
+.band{display:grid;grid-template-columns:148px minmax(0,1fr);gap:22px;align-items:stretch;padding:20px 24px}
+.band .lab{display:flex;flex-direction:column;justify-content:center;gap:7px;border-right:1px solid var(--border);padding-right:18px}
+.band .lab b{font-size:21px;font-weight:700}
+.band .lab span{font:500 12px/1.55 var(--font-mono);color:var(--text-3)}
+.band .in{display:flex;align-items:stretch;gap:10px}
+.node{flex:1;min-width:0;padding:13px 15px;border-radius:13px;border:1px solid var(--border);background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:9px;justify-content:center}
+.node h4{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px;color:var(--text-1)}
+.node h4 .ic-s{color:var(--text-3)}
+.node p{font-size:13.5px;line-height:1.75;color:var(--text-2)}
+.node .chips{display:flex;flex-wrap:wrap;gap:6px}
+.node .chips span{font-size:12.5px;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.06);color:var(--text-2);white-space:nowrap}
+.node.core{flex:1.35;border-color:rgba(255,138,61,.3);background:linear-gradient(180deg,rgba(255,138,61,.11),rgba(255,138,61,.03))}
+.node.core .ic-s{color:var(--accent)}
+.node.fe{border-color:rgba(56,189,248,.26);background:linear-gradient(180deg,rgba(56,189,248,.09),rgba(56,189,248,.02))}
+.node.fe .ic-s{color:var(--sky)}
+.node .fn{font-size:12.5px}
+.arw{flex:none;align-self:center;width:20px;height:20px;fill:none;stroke:var(--text-3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pipe{position:relative;display:flex;align-items:center;justify-content:center;gap:26px;height:48px;padding:0 22px;border-radius:14px;border:1px dashed rgba(45,212,191,.38);background:rgba(45,212,191,.05);overflow:hidden}
+.pipe::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 34px,rgba(45,212,191,.10) 34px 42px);animation:flow 2.4s linear infinite}
+@keyframes flow{to{transform:translateX(42px)}}
+.pipe>*{position:relative}
+.pipe b{font:700 14.5px var(--font-mono);color:#99f6e4}
+.pipe span{font:500 13px var(--font-mono);color:var(--text-2)}
+.arch-foot{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:2px}
+
+/* ---------- data structure cards ---------- */
+pre.code.md{font-size:14.5px;line-height:1.7}
+.dcard{display:flex;flex-direction:column;gap:10px;padding:18px 20px}
+.dcard .dh{display:flex;align-items:center;gap:10px}
+.dcard .dh b{flex:none;font:800 12.5px var(--font-mono);width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:rgba(255,138,61,.14);color:var(--accent)}
+.dcard h3{font-size:17px}
+.dcard p{font-size:14px;line-height:1.66}
+.dcard p b{color:var(--text-1)}
+.marr{display:flex;align-items:stretch;gap:4px;margin-top:auto}
+.marr i{flex:1;height:42px;border-radius:7px;border:1px solid var(--border-strong);background:rgba(255,255,255,.04);display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 12px var(--font-mono);font-style:normal;color:var(--text-2)}
+.marr i.s{border-style:dashed;border-color:rgba(255,138,61,.5);color:var(--accent);background:rgba(255,138,61,.08)}
+.marr i small{font-size:10px;color:var(--text-3);margin-top:1px}
+.marr i.e{flex:0 0 24px;border-style:dashed;color:var(--text-3)}
+.formula{margin-top:auto;font:500 12.5px/1.65 var(--font-mono);color:#c9d9ee;background:rgba(3,9,19,.7);border:1px solid var(--border);border-radius:10px;padding:9px 12px}
+.rankchips{display:flex;align-items:center;gap:6px;margin-top:auto}
+.rankchips i{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font:700 14px var(--font-mono);font-style:normal;background:rgba(255,255,255,.07);color:var(--text-2);border:1px solid var(--border)}
+.rankchips i.r1{background:linear-gradient(135deg,#ffe08a,#f5c451);color:#3a2a05;border-color:transparent}
+.rankchips i.r2{background:linear-gradient(135deg,#f4f7fa,#c9d3dd);color:#27313d;border-color:transparent}
+.rankchips span{font-size:13px;color:var(--text-3);margin-left:6px}
+.consts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.consts .chip b{color:var(--accent);margin-left:2px}
+.fnote{margin-top:14px;font-size:13.5px;line-height:1.72;color:var(--text-3)}
+
+/* ---------- insert demo ---------- */
+.id{position:relative;display:flex;flex-direction:column}
+.id-cap{display:flex;align-items:center;gap:12px;min-height:50px;padding:10px 16px;border-radius:12px;background:rgba(255,138,61,.08);border:1px solid rgba(255,138,61,.24);font-size:14.5px;line-height:1.5;color:#ffd9bd}
+.id-cap b{flex:none;font:700 16px var(--font-mono);color:var(--accent)}
+.id-stage{position:relative;width:704px;height:196px;margin:40px 0 0}
+.id-row{position:absolute;left:0;top:76px;width:704px;height:64px}
+.id-cell{position:absolute;left:0;top:0;width:80px;height:64px;transform:translateX(calc(var(--pos)*88px));transition:transform .45s var(--ease)}
+.id-box{position:relative;width:80px;height:64px;border-radius:10px;border:1px solid var(--border-strong);background:#0f2137;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;overflow:hidden;transition:border-color .2s,box-shadow .25s,background .25s}
+.id-box::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,transparent 1px 7px)}
+.id-box b{position:relative;font-size:13px;font-weight:600;color:var(--text-1)}
+.id-box i{position:relative;font:600 12px var(--font-mono);font-style:normal;color:var(--text-2)}
+.id-cell.ghost .id-box{border-style:dashed;background:rgba(255,255,255,.015);opacity:.5}
+.id-cell.ghost em{font-style:normal;font-size:12px;color:var(--text-3)}
+.id-cell.cmp .id-box{border-color:var(--accent);box-shadow:0 0 0 1px rgba(255,138,61,.45),0 0 26px -6px rgba(255,138,61,.65)}
+.id-cell.stop .id-box{border-color:var(--teal);box-shadow:0 0 0 1px rgba(45,212,191,.4),0 0 26px -6px rgba(45,212,191,.6)}
+.id-cell.landed .id-box{border-color:rgba(255,138,61,.5)}
+.id-new{position:absolute;left:0;top:0;width:80px;height:64px;z-index:3;transform:translate(calc(var(--pos)*88px),calc(var(--row)*76px));transition:transform .75s var(--ease)}
+.id-new .id-box{border-color:var(--accent);background:linear-gradient(180deg,#c9631f,#8f3f10);box-shadow:0 0 0 1px rgba(255,138,61,.55),0 0 32px -6px rgba(255,138,61,.8)}
+.id-new .id-box b{color:#fff}
+.id-new .id-box i{color:#ffe2c8}
+.id-new .tag-e{position:absolute;left:50%;top:-23px;transform:translateX(-50%);white-space:nowrap;font:700 11.5px var(--font-mono);color:var(--accent);transition:opacity .3s}
+.id-new.cmp .id-box{box-shadow:0 0 0 2px rgba(255,138,61,.9),0 0 36px -4px rgba(255,138,61,.95)}
+.id-new.drop{animation:drop .95s cubic-bezier(.3,.9,.3,1) both}
+@keyframes drop{
+  0%{transform:translate(0,76px)}
+  40%{transform:translate(calc(var(--pm)*88px),-6px) scale(1.08)}
+  74%{transform:translate(calc(var(--p1)*88px),86px)}
+  88%{transform:translate(calc(var(--p1)*88px),70px)}
+  100%{transform:translate(calc(var(--p1)*88px),76px)}
+}
+.id-ixrow{position:absolute;left:0;top:146px;width:704px;height:18px}
+.id-ixrow span{position:absolute;left:0;width:80px;text-align:center;font:500 11.5px var(--font-mono);color:var(--text-3);transform:translateX(calc(var(--pos)*88px));transition:color .2s}
+.id-ixrow span.on{color:var(--accent);font-weight:700}
+.id-ptr{position:absolute;left:0;top:167px;width:80px;text-align:center;font:700 12px var(--font-mono);color:var(--accent);transform:translateX(calc(var(--pos)*88px));transition:transform .35s var(--ease),opacity .3s;opacity:0}
+.id-arc{position:absolute;left:0;top:0;width:704px;height:76px;overflow:visible;opacity:0;transition:opacity .25s}
+.id-arc.on{opacity:1}
+.id-arc path{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:4 5}
+.id-bubble{position:absolute;top:6px;left:calc(var(--mx)*88px + 40px);z-index:4;white-space:nowrap;padding:6px 12px;border-radius:999px;background:#0b1a2b;border:1px solid var(--border-strong);font:600 13px var(--font-mono);color:var(--text-1);opacity:0;transform:translateX(-50%) scale(.9);transition:opacity .25s,transform .3s var(--ease)}
+.id-bubble.on{opacity:1;transform:translateX(-50%) scale(1)}
+.id-bubble .y{color:var(--accent)}
+.id-bubble .n{color:var(--teal)}
+.id .stats{margin-top:22px}
+.ctable{margin-top:16px;font-size:13.5px}
+.ctable th{font-size:11px;padding:0 8px 7px}
+.ctable td{padding:7px 8px}
+.ctable td.n{font-size:13.5px}
+.cchips{display:flex;gap:8px;margin-top:12px}
+
+/* ---------- stats / bench ---------- */
+.stats{display:flex;gap:12px}
+.stat{flex:1;min-width:0;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:rgba(255,255,255,.03)}
+.stat label{display:block;font:600 11.5px var(--font-mono);letter-spacing:.06em;color:var(--text-3);white-space:nowrap}
+.stat b{display:block;margin-top:7px;font:700 22px/1.15 var(--font-mono);font-variant-numeric:tabular-nums;color:var(--text-1);white-space:nowrap}
+.stat b small{font-size:12px;color:var(--text-3);font-weight:500;margin:0 3px}
+.stat b .sep{font:500 17px var(--font-mono);font-style:normal;color:var(--text-2);margin:0 7px}
+.stat .pair{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.stat .pair span{display:flex;align-items:baseline;gap:9px}
+.stat .pair b{display:flex;align-items:baseline;gap:3px;margin:0;font-size:20px}
+.stat .pair b small{margin:0}
+.stat .pair span>small{font-size:12.5px;color:var(--text-3);white-space:nowrap}
+.stat .pair .t b{color:var(--teal)}
+.stat .pair .s b{color:var(--sky)}
+.stat b.pending{font-size:17px;line-height:1.5;color:var(--text-3)}
+.stat b.pop{animation:pop .4s var(--ease)}
+.stat.ok{border-color:rgba(45,212,191,.3);background:rgba(45,212,191,.06)}
+.stat.ok b{color:var(--teal);display:flex;align-items:center;gap:7px}
+@keyframes pop{0%{transform:scale(1.4);color:var(--accent)}100%{transform:none}}
+.bench{display:flex;flex-direction:column;justify-content:center;gap:14px;height:100%}
+.bench-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.brow{padding:14px 16px 15px;border-radius:13px;border:1px solid var(--border);background:rgba(255,255,255,.035)}
+.brow .top{display:flex;align-items:baseline;gap:10px}
+.brow .top .dot{width:9px;height:9px;border-radius:50%;align-self:center}
+.brow .top b{font-size:16px;font-weight:600}
+.brow .top span{font:500 12.5px var(--font-mono);color:var(--text-3)}
+.brow .top em{margin-left:auto;font:700 22px var(--font-mono);font-variant-numeric:tabular-nums;color:var(--text-1)}
+.brow .top em small{font-size:12px;color:var(--text-3);font-weight:500;margin-left:6px}
+.brow .trk{height:10px;border-radius:10px;background:rgba(148,197,255,.08);margin-top:12px;overflow:hidden}
+.brow .trk i{display:block;height:100%;width:0;border-radius:10px;background:linear-gradient(90deg,var(--teal),#5eead4);transition:width .4s ease}
+.brow .trk i.s{background:linear-gradient(90deg,#0ea5e9,var(--sky))}
+.on .brow .trk i{width:var(--w);transition:width 1.5s var(--ease) .2s}
+.verdict{padding:13px 16px;border-radius:12px;border:1px solid rgba(255,138,61,.26);background:rgba(255,138,61,.07);font-size:14px;line-height:1.65;color:var(--text-2)}
+.verdict b{color:var(--accent);margin-right:10px;font:700 12.5px var(--font-mono);letter-spacing:.12em}
+.verdict em{color:var(--accent);font-weight:700}
+.card.mini{padding:14px 16px}
+.card.mini h3{font-size:14px}
+.card.mini p{font-size:13.5px;margin-top:8px;line-height:1.62}
+.card.mini p b{color:var(--text-1)}
+
+/* ---------- search columns ---------- */
+.scol{display:flex;flex-direction:column;gap:12px;padding:20px 22px}
+.scol .hd{display:flex;align-items:center;gap:11px}
+.scol .hd .ic{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(255,138,61,.14);color:var(--accent)}
+.scol .hd .ic.t{background:rgba(45,212,191,.14);color:var(--teal)}
+.scol .hd .ic.s{background:rgba(56,189,248,.14);color:var(--sky)}
+.scol h3{font-size:18px}
+.scol ul{display:flex;flex-direction:column;gap:9px}
+.scol li{position:relative;padding-left:15px;font-size:14px;line-height:1.62;color:var(--text-2)}
+.scol li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:50%;background:var(--border-strong)}
+.scol li b{color:var(--text-1)}
+.scol .rankchips{margin-top:2px}
+.svis{margin-top:auto}
+.scells{display:flex;gap:5px}
+.scells i{flex:1;height:36px;border-radius:8px;border:1px solid var(--border-strong);background:rgba(255,255,255,.04);display:grid;place-items:center;font:500 12px var(--font-sans);font-style:normal;color:var(--text-2)}
+.scells i.hit{border-color:var(--teal);background:rgba(45,212,191,.14);color:#99f6e4;font-weight:700;box-shadow:0 0 20px -6px rgba(45,212,191,.7)}
+.svis p{margin-top:9px;font-size:12.5px;line-height:1.55;color:var(--text-3)}
+.yoy{display:grid;grid-template-columns:38px minmax(0,1fr) 52px;align-items:center;gap:10px;margin-top:7px}
+.yoy span{font-size:12.5px;color:var(--text-3)}
+.yoy .trk{height:8px;border-radius:8px;background:rgba(148,197,255,.08);overflow:hidden}
+.yoy em{font:600 13px var(--font-mono);font-variant-numeric:tabular-nums;text-align:right;color:var(--text-1)}
+.bar.g{background:rgba(255,255,255,.3)}
+.scol .foot{margin-top:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:12px;border-top:1px solid var(--border)}
+
+/* ---------- module map ---------- */
+.mods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:16px;height:100%}
+.mod{padding:16px 18px;display:flex;flex-direction:column;gap:11px}
+.mod.core{border-color:rgba(255,138,61,.28);background:linear-gradient(180deg,rgba(255,138,61,.10),rgba(255,138,61,.02))}
+.mod .mh{display:flex;align-items:center;gap:9px}
+.mod .mh .ic-s{color:var(--text-3)}
+.mod.core .mh .ic-s{color:var(--accent)}
+.mod .mh .fn{font-size:14px}
+.mod .mh em{margin-left:auto;font:600 12px var(--font-mono);color:var(--text-3)}
+.mod .fns{display:flex;flex-direction:column;gap:9px}
+.mod .fns li{display:flex;align-items:baseline;gap:9px;font-size:13px;line-height:1.5;color:var(--text-2)}
+.mod .fns .fn{flex:none;font-size:12.5px}
+
+/* ---------- api ---------- */
+.card.api{flex:0 0 868px;padding:18px 22px;display:flex;flex-direction:column}
+.card.api td{padding:8.5px 10px;font-size:14.5px}
+.api-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--border);font-size:13.5px;line-height:1.6;color:var(--text-3)}
+.card.slim{padding:16px 20px}
+.card.slim h3{font-size:17px}
+.card.slim p{font-size:13.5px;line-height:1.6}
+.errs-foot{margin-top:8px !important;font-size:12.5px !important;color:var(--text-3)}
+.card.api td.p{font-family:var(--font-mono);font-size:13.5px;color:var(--text-1);white-space:nowrap}
+.card.api .m{display:inline-block;min-width:60px;text-align:center;padding:2px 8px;border-radius:6px;font:700 11.5px var(--font-mono);letter-spacing:.04em}
+.m.get{color:#99f6e4;background:rgba(45,212,191,.1)}
+.m.post{color:#ffd9bd;background:rgba(255,138,61,.1)}
+.m.put{color:#fde68a;background:rgba(245,196,81,.1)}
+.m.del{color:#fda4af;background:rgba(248,113,113,.1)}
+table.errs{margin-top:8px;font-size:13.5px}
+table.errs td{padding:5.5px 8px}
+table.errs td.c{font:700 13px var(--font-mono);color:var(--accent);white-space:nowrap;width:1%}
+table.errs td.h{font:600 12px var(--font-mono);color:var(--text-3);white-space:nowrap;width:1%}
+.card.tx .steps{display:flex;align-items:center;gap:8px;margin-top:12px}
+.card.tx .steps span{flex:1;text-align:center;padding:8px 6px;border-radius:9px;border:1px solid var(--border);background:rgba(255,255,255,.04);font-size:13px;color:var(--text-1);white-space:nowrap}
+.card.tx .steps .arw{width:16px;height:16px}
+
+/* ---------- pages / flow ---------- */
+.pages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.page{padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.page .ph{display:flex;align-items:center;gap:10px}
+.page .ph .ic{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:rgba(255,138,61,.14);color:var(--accent)}
+.page .ph b{font-size:16.5px;font-weight:600}
+.page .ph code{margin-left:auto;font:500 12px var(--font-mono);color:var(--text-3)}
+.page ul{display:flex;flex-direction:column;gap:7px}
+.page li{position:relative;padding-left:13px;font-size:13.5px;line-height:1.5;color:var(--text-2)}
+.page li::before{content:"";position:absolute;left:0;top:8px;width:4px;height:4px;border-radius:50%;background:var(--border-strong)}
+.flow{display:flex;flex-direction:column;gap:10px}
+.frow{display:flex;align-items:stretch;gap:10px}
+.fnode{flex:1;min-width:0;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:5px}
+.fnode b{font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:8px}
+.fnode b .ic-s{color:var(--text-3)}
+.fnode span{font-size:12.5px;line-height:1.45;color:var(--text-3)}
+.fnode.be{border-color:rgba(255,138,61,.3);background:rgba(255,138,61,.07)}
+.fnode.be b .ic-s{color:var(--accent)}
+.fallback{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;border:1px dashed rgba(45,212,191,.35);background:rgba(45,212,191,.04);font-size:13.5px;line-height:1.5;color:var(--text-2)}
+.fallback .fn{flex:none}
+
+/* ---------- viz mock / player ---------- */
+.id-cell.sentinel .id-box{border-style:dashed;border-color:rgba(255,138,61,.4);background:rgba(255,138,61,.05)}
+.id-cell.sentinel em{font-style:normal;font-size:12px;color:var(--accent)}
+.card.win{padding:0}
+.win-bar{display:flex;align-items:center;gap:7px;padding:11px 16px;border-bottom:1px solid var(--border);background:rgba(255,255,255,.03)}
+.win-bar i{width:9px;height:9px;border-radius:50%;background:rgba(248,113,113,.55)}
+.win-bar i:nth-child(2){background:rgba(245,196,81,.55)}
+.win-bar i:nth-child(3){background:rgba(45,212,191,.55)}
+.win-bar span{margin-left:8px;font:500 12px var(--font-mono);color:var(--text-3)}
+.vmock{padding:0 22px;height:236px;overflow:hidden}
+.rules{display:flex;flex-direction:column;gap:8px;padding:14px 22px 18px;border-top:1px solid var(--border)}
+.rule{display:flex;align-items:baseline;gap:12px}
+.rule .fn{flex:none;min-width:78px;text-align:center}
+.rule p{font-size:13.5px;line-height:1.5;color:var(--text-2)}
+.card.player{display:flex;align-items:center;gap:14px;padding:12px 16px}
+.pipe-line{display:flex;align-items:stretch;gap:8px;margin-top:22px}
+.pstep{flex:1;min-width:0;padding:11px 8px;border-radius:12px;border:1px solid var(--border);background:rgba(255,255,255,.035);display:flex;flex-direction:column;align-items:center;gap:6px}
+.pstep .fn{font-size:12.5px}
+.pstep small{font-size:12px;color:var(--text-3)}
+.pipe-line .arw{width:16px;height:16px}
+.pbtns{display:flex;gap:6px}
+.pbtn{width:30px;height:30px;border-radius:9px;border:1px solid var(--border-strong);background:rgba(255,255,255,.04);display:grid;place-items:center;color:var(--text-2)}
+.pbtn.main{background:var(--accent);border-color:var(--accent);color:#1a0d02}
+.prange{position:relative;flex:1;height:4px;border-radius:4px;background:rgba(148,197,255,.12)}
+.prange i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,var(--teal),var(--sky))}
+.prange b{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(255,138,61,.35)}
+.pnum{font:600 13px var(--font-mono);font-variant-numeric:tabular-nums;color:var(--text-2)}
+.pseg{display:flex;padding:2px;border-radius:9px;border:1px solid var(--border);background:rgba(255,255,255,.04)}
+.pseg span{padding:4px 9px;border-radius:7px;font:600 12px var(--font-mono);color:var(--text-3)}
+.pseg span.on{background:rgba(255,138,61,.16);color:var(--accent)}
+
+/* ---------- practice / tests ---------- */
+.pracs{flex:0 0 660px;display:flex;flex-direction:column;gap:12px}
+.prac{flex:1;display:flex;gap:14px;align-items:center;padding:16px 18px;border-radius:16px;border:1px solid var(--border);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02))}
+.prac .ic{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:rgba(255,138,61,.14);color:var(--accent)}
+.prac b{display:block;font-size:16.5px;font-weight:600}
+.prac p{margin-top:6px;font-size:14px;line-height:1.68;color:var(--text-2)}
+.prac p .fn{font-size:12.5px}
+.tests{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+.tgroup{flex:1;display:flex;flex-direction:column;justify-content:center;padding:14px 18px;border-radius:14px;border:1px solid var(--border);background:rgba(255,255,255,.035)}
+.tgroup .th{display:flex;align-items:center;gap:10px}
+.tgroup .th b{font-size:16px;font-weight:600}
+.tgroup .th span{font:700 12px var(--font-mono);padding:3px 9px;border-radius:999px;background:rgba(56,189,248,.12);color:#bae6fd}
+.tgroup p{margin-top:7px;font-size:13.5px;line-height:1.68;color:var(--text-2)}
+.badges{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}
+.badge-ok{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;border:1px solid rgba(45,212,191,.35);background:rgba(45,212,191,.08);color:#99f6e4;font:600 13.5px var(--font-mono)}
+.badge-ok .ic-s{width:15px;height:15px}
+
+/* ---------- scaling chart ---------- */
+.card.chart{flex:0 0 900px;padding:18px 22px 12px;display:flex;flex-direction:column;gap:6px}
+.chart-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.chart-head b{font-size:16.5px;font-weight:600}
+.chart-head span{font:500 12px var(--font-mono);color:var(--text-3)}
+#scalingChart svg{display:block;width:100%;height:auto;overflow:visible}
+#scalingChart .grid{stroke:rgba(148,197,255,.1);stroke-width:1}
+#scalingChart .grid.v{stroke:rgba(148,197,255,.05)}
+#scalingChart .tick{font:500 12px var(--font-mono);fill:var(--text-3)}
+#scalingChart .axis{font:500 12px var(--font-sans);fill:var(--text-3)}
+#scalingChart .ref{fill:none;stroke:var(--text-3);stroke-width:1.5;stroke-dasharray:5 5;opacity:.75}
+#scalingChart .draw{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .5s ease}
+.on #scalingChart .draw{stroke-dashoffset:0;transition:stroke-dashoffset 1.9s var(--ease) .25s}
+#scalingChart .draw.quick{stroke:var(--teal)}
+#scalingChart .draw.ins{stroke:var(--sky)}
+#scalingChart .dot{opacity:0;transition:opacity .3s ease}
+.on #scalingChart .dot{opacity:1;transition:opacity .45s ease;transition-delay:calc(var(--i)*170ms + 1000ms)}
+#scalingChart .dot.quick{fill:var(--teal);stroke:#06221f;stroke-width:2}
+#scalingChart .dot.ins{fill:var(--sky);stroke:#06202e;stroke-width:2}
+#scalingChart .lab{font:600 13px var(--font-sans);opacity:0;transition:opacity .3s ease}
+.on #scalingChart .lab{opacity:1;transition:opacity .7s ease 1.9s}
+#scalingChart .lab.quick{fill:var(--teal)}
+#scalingChart .lab.ins{fill:var(--sky)}
+#scalingChart .lab.ref{fill:var(--text-3);font-weight:500}
+.facts{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}
+.fact{position:relative;padding:16px 18px;border-radius:16px;border:1px solid var(--border);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02))}
+.fact label{display:block;font:600 12px var(--font-mono);letter-spacing:.06em;color:var(--text-3)}
+.fact .fv{display:flex;align-items:baseline;gap:14px;margin-top:12px}
+.fact .fv span{display:flex;flex-direction:column;gap:4px}
+.fact .fv b{font:700 25px/1 var(--font-mono);font-variant-numeric:tabular-nums}
+.fact .fv .t b{color:var(--teal)}
+.fact .fv .s b{color:var(--sky)}
+.fact .fv small{font-size:12px;color:var(--text-3)}
+.fact .fv i{font:500 13px var(--font-mono);color:var(--text-3);font-style:normal}
+.fact em{position:absolute;right:18px;top:13px;font:800 21px var(--font-mono);color:var(--accent)}
+.card.take{flex:1}
+.card.take ul{margin-top:12px;display:flex;flex-direction:column;gap:11px}
+.card.take li{position:relative;padding-left:15px;font-size:14px;line-height:1.65;color:var(--text-2)}
+.card.take li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:50%;background:var(--border-strong)}
+.card.take li b{color:var(--text-1)}
+
+/* ---------- summary / end ---------- */
+.sum-body{display:flex;flex-direction:column;justify-content:center;gap:24px}
+.recap{display:flex;gap:14px}
+.recap div{flex:1;padding:14px 16px;border-radius:14px;border:1px solid var(--border);background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:5px}
+.recap b{font:800 26px/1 var(--font-mono);font-variant-numeric:tabular-nums;background:linear-gradient(92deg,#ffc79c,#ff8a3d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.recap span{font-size:12.5px;color:var(--text-3);line-height:1.4}
+.card.sum{display:flex;flex-direction:column;gap:16px}
+.card.sum .ic.t{background:rgba(45,212,191,.14);color:var(--teal)}
+.card.sum .ic.s{background:rgba(56,189,248,.14);color:var(--sky)}
+.ck{display:flex;flex-direction:column;gap:13px}
+.ck li{display:flex;gap:11px;align-items:flex-start;font-size:14.5px;line-height:1.55;color:var(--text-2)}
+.ck li b{color:var(--accent);font:800 13.5px var(--font-mono);margin-right:6px}
+.ck .check{margin-top:1px}
+.hl-list{display:flex;flex-direction:column;gap:16px}
+.hl-list li{font-size:14.5px;line-height:1.7;color:var(--text-2)}
+.hl-list li b{display:block;color:var(--text-1);font-size:15.5px;font-weight:600;margin-bottom:4px}
+.hl-list .fn{font-size:12.5px}
+.slide.end{display:grid;place-items:center;text-align:center;padding-bottom:40px}
+.end-in{display:flex;flex-direction:column;align-items:center}
+.end-kicker{font:600 14px var(--font-mono);letter-spacing:.34em;color:var(--accent)}
+.slide.end h1{font-size:100px;font-weight:800;margin-top:22px;letter-spacing:.06em;background:linear-gradient(92deg,#fff 8%,#ffc79c 46%,#ff8a3d 82%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.end-sub{font-size:21px;color:var(--text-2);margin-top:18px;letter-spacing:.08em}
+.end-chips{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:40px}
+.end-keys{margin-top:44px;font-size:13.5px;color:var(--text-3)}
+.end-keys kbd{display:inline-block;min-width:22px;padding:2px 7px;margin:0 3px;border-radius:5px;border:1px solid var(--border-strong);background:rgba(255,255,255,.05);font:600 12px var(--font-mono);color:var(--text-2)}
+
+/* ---------- overview / notes ---------- */
+.ov-head{display:none}
+#stage.overview{overflow:hidden}
+#stage.overview .ov-head{display:flex;position:absolute;left:70px;top:30px;right:70px;align-items:baseline;gap:16px;font:600 15px var(--font-mono);color:var(--text-2);letter-spacing:.08em;z-index:5}
+#stage.overview .ov-head span{font-size:13px;color:var(--text-3);font-weight:500}
+#stage.overview .slides{position:absolute;left:70px;right:70px;top:76px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+#stage.overview .slide-wrap{display:block;position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;border:1px solid var(--border-strong);cursor:pointer;transition:transform .3s var(--ease),border-color .3s,box-shadow .3s}
+#stage.overview .slide-wrap:hover{transform:translateY(-4px) scale(1.03);border-color:var(--accent);box-shadow:0 18px 40px -18px rgba(255,138,61,.55);z-index:3}
+#stage.overview .slide-wrap.cur{border-color:var(--accent)}
+#stage.overview .slide-wrap .slide{position:absolute;left:0;top:0;width:1600px;height:900px;transform:scale(.1745);transform-origin:0 0;opacity:1;visibility:visible;transition:none;pointer-events:none}
+#stage.overview .slide-wrap .tn{display:none}
+#stage.overview .slide-wrap::after{content:attr(data-n);position:absolute;left:8px;bottom:6px;font:700 11px var(--font-mono);color:var(--text-2);background:rgba(3,9,19,.8);padding:2px 6px;border-radius:5px}
+#stage.overview .chrome,body.ov .chrome{display:none}
+#notes{position:absolute;left:0;right:0;bottom:0;max-height:230px;overflow:auto;padding:18px 84px 24px;background:rgba(3,9,19,.95);border-top:1px solid var(--border-strong);transform:translateY(101%);transition:transform .45s var(--ease);z-index:60;font-size:14.5px;line-height:1.7;color:var(--text-2)}
+body.show-notes #notes{transform:none}
+#notes .notes-title{font:700 12px var(--font-mono);letter-spacing:.16em;color:var(--accent);margin-bottom:8px}
+#notes p{margin:0 0 6px}
+#notes p:last-child{margin-bottom:0}
+#notes b{color:var(--text-1)}
+
+/* ---------- misc ---------- */
+.hl{color:var(--accent)}
+.hlt{color:var(--teal)}
+.hls{color:var(--sky)}
+[hidden]{display:none!important}
+
+@media (prefers-reduced-motion:reduce){
+  .glow,.beacon,.wave-track{animation:none!important}
+  [data-step]{transition-duration:.01s!important;filter:none!important}
+}
+@media print{
+  @page{size:1600px 900px;margin:0}
+  html,body{overflow:visible;height:auto;background:#050d18}
+  #viewport{position:static;overflow:visible}
+  #stage{position:static;transform:none!important;width:1600px;height:auto;overflow:visible}
+  .bg{position:fixed!important;inset:0!important}
+  .slide-wrap{display:block;position:relative;width:1600px;height:900px;overflow:hidden;page-break-after:always;break-after:page}
+  .slide{position:absolute;inset:0;opacity:1!important;visibility:visible!important;transform:none!important}
+  [data-step]{opacity:1!important;transform:none!important;filter:none!important}
+  .bar{width:var(--w)!important}
+  #scalingChart .draw{stroke-dashoffset:0!important;transition:none!important}
+  #scalingChart .dot,#scalingChart .lab{opacity:1!important;transition:none!important}
+  .chrome,#notes,.ov-head{display:none!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div id="viewport">
+<div id="stage">
+  <div class="bg" aria-hidden="true">
+    <div class="glow g-teal"></div><div class="glow g-accent"></div><div class="glow g-sky"></div>
+    <div class="grid"></div>
+    <svg class="contour" viewBox="0 0 1600 900" preserveAspectRatio="none">
+      <path d="M-40 610 C 180 540 380 690 640 640 S 1080 500 1640 590"/>
+      <path d="M-40 700 C 220 640 470 770 760 710 S 1180 600 1640 680"/>
+      <path d="M-40 790 C 260 740 520 850 820 790 S 1260 700 1640 770"/>
+    </svg>
+    <div id="beacons"></div>
+    <div class="waves">
+      <div class="wave-track w1"><svg viewBox="0 0 3200 320"><path/></svg></div>
+      <div class="wave-track w2"><svg viewBox="0 0 3200 320"><path/></svg></div>
+      <div class="wave-track w3"><svg viewBox="0 0 3200 320"><path/></svg></div>
+    </div>
+    <div class="vignette"></div>
+  </div>
+
+  <div class="ov-head">幻灯片导航 <span>点击缩略图跳转 · 按 Esc 返回</span></div>
+  <div class="slides">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+      <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3.3 7.5L12 12l8.7-4.5M12 12v9"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-sort" viewBox="0 0 24 24"><path d="M7 4v16m0 0l-4-4m4 4l4-4M17 20V4m0 0l-4 4m4-4l4 4"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></symbol>
+      <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M14 7h7v7"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 4.5-9 4.5-9-4.5L12 3zM3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5"/></symbol>
+      <symbol id="i-server" viewBox="0 0 24 24"><path d="M4 5h16v6H4zM4 13h16v6H4zM7.5 8h.01M7.5 16h.01"/></symbol>
+      <symbol id="i-db" viewBox="0 0 24 24"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></symbol>
+      <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 006.2 21h11.6a2 2 0 001.7-2.5L14 9V3M7.5 15h9"/></symbol>
+      <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 01-10 0V4zM7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3M12 14v3M8 21h8M9 17h6v4H9z"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6l8-3zM9 12l2 2 4-4"/></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13 5l-2 14"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7V5z"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3"/></symbol>
+      <symbol id="i-cpu" viewBox="0 0 24 24"><path d="M6 6h12v12H6zM9 9h6v6H9zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+      <symbol id="i-term" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM7 9l3 3-3 3M12 15h5"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+      <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 16a8 8 0 1115 0M12 13l4-4"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol>
+      <symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5v14l-9-7 9-7zM5 5v14"/></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5v14l9-7-9-7zM19 5v14"/></symbol>
+      <symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5"/></symbol>
+    </defs></svg>
+
+    <!-- ============ 01 封面 ============ -->
+    <section class="slide cover" id="s-cover" data-title="封面">
+      <div class="cover-l">
+        <div class="kicker" data-step="0"><i></i>数据结构课程设计 · 顺序表 / 排序 / 查找</div>
+        <h1 data-step="0"><span>港口货物吞吐量</span><span class="grad">统计与排名系统</span></h1>
+        <p class="sub" data-step="0">PortRank 用 <b>C11 顺序表</b>维护一份「始终有序」的吞吐量榜单：每录入一条数据，就<b>有序插入</b>到正确位置；前端把插入与排序的过程<b>逐步可视化</b>。</p>
+        <div class="chips" data-step="0">
+          <span class="tag o"><i class="dot"></i>C11 · 零第三方依赖</span>
+          <span class="tag s"><i class="dot"></i>React 18 + TypeScript</span>
+          <span class="tag t"><i class="dot"></i>13 个 HTTP 接口</span>
+          <span class="tag"><i class="dot"></i>容量 2,000 · 插入 O(n)</span>
+        </div>
+        <div class="foot" data-step="0"><i></i>榜单中的数值为虚构的演示数据</div>
+      </div>
+      <div class="cover-r">
+        <div class="mock card" data-step="0" data-anim="right">
+          <div class="mock-head"><b>排名榜单</b><span>SeqList · data[1..length]</span></div>
+          <div class="mock-row"><i class="rk r1">1</i><span class="nm">宁波舟山港·北仑码头</span><span class="val">9,850<small>万吨</small></span><div class="track"><i class="bar" style="--w:100%"></i></div></div>
+          <div class="mock-row"><i class="rk r2">2</i><span class="nm">上海港·洋山深水港区</span><span class="val">8,630<small>万吨</small></span><div class="track"><i class="bar" style="--w:87.6%"></i></div></div>
+          <div class="mock-row"><i class="rk r3">3</i><span class="nm">青岛港·前湾码头</span><span class="val">7,240<small>万吨</small></span><div class="track"><i class="bar" style="--w:73.5%"></i></div></div>
+          <div class="mock-row new"><i class="rk">4</i><span class="nm">广州港·南沙码头</span><span class="val">6,580<small>万吨</small></span><div class="track"><i class="bar" style="--w:66.8%"></i></div><span class="badge">刚插入 → 位置 4</span></div>
+          <div class="mock-row"><i class="rk">5</i><span class="nm">天津港·北疆码头</span><span class="val">6,120<small>万吨</small></span><div class="track"><i class="bar" style="--w:62.1%"></i></div></div>
+          <div class="mock-foot"><span>按吞吐量降序 · 并列同名次</span><b>✓ 插入后依然有序</b></div>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>开场：PortRank 解决一个很具体的问题——码头数据分批录入，但榜单要随时保持有序。</p>
+        <p>右边的榜单就是系统的主界面：每插入一条数据，它会自动落到正确的名次位置。</p>
+      </aside>
+    </section>
+
+    <!-- ============ 02 目录 ============ -->
+    <section class="slide" id="s-agenda" data-title="目录">
+      <div class="eyebrow"><span class="ch">AGENDA</span><i class="rule"></i><span>四个部分</span></div>
+      <h2>从业务需求到实验验证：<em>一条主线</em></h2>
+      <div class="body">
+        <div class="agenda">
+          <div class="ag card" data-step="0">
+            <div class="no">01</div><h3>背景与架构</h3>
+            <p class="dsc">要解决什么，系统怎么分层</p>
+            <ul><li>业务需求与项目目标</li><li>总体架构与技术选型</li></ul>
+            <div class="pg">P03 – P04</div>
+          </div>
+          <div class="ag card" data-step="0">
+            <div class="no">02</div><h3>数据结构与算法</h3>
+            <p class="dsc">课程知识点的落地实现</p>
+            <ul><li>顺序表与哨兵设计</li><li>有序直接插入</li><li>排序对比实验</li><li>查找、排名与增长榜</li></ul>
+            <div class="pg">P05 – P08</div>
+          </div>
+          <div class="ag card" data-step="0">
+            <div class="no">03</div><h3>系统实现</h3>
+            <p class="dsc">后端 2,663 行 C · 前端 8,447 行 TS</p>
+            <ul><li>后端关键函数地图</li><li>HTTP 接口与错误码</li><li>前端页面与数据流</li><li>插入过程可视化</li></ul>
+            <div class="pg">P09 – P12</div>
+          </div>
+          <div class="ag card" data-step="0">
+            <div class="no">04</div><h3>验证与总结</h3>
+            <p class="dsc">用测试和实验数据说话</p>
+            <ul><li>工程实践与单元测试</li><li>规模实验数据</li><li>总结与展望</li></ul>
+            <div class="pg">P13 – P16</div>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>四个部分：先讲清楚要解决什么、怎么分层；再讲核心数据结构与三个算法；然后是前后端实现；最后用测试和实验数据收尾。</p>
+      </aside>
+    </section>
+
+    <!-- ============ 03 背景与目标 ============ -->
+    <section class="slide" id="s-goals" data-chapter="01" data-chapter-name="背景与架构" data-title="背景与目标">
+      <div class="eyebrow"><span class="ch">01</span><i class="rule"></i><span>背景与架构</span></div>
+      <h2>三个业务痛点，<em>六个可验收的目标</em></h2>
+      <p class="lead">港口每年要统计各码头的货物吞吐量（吨）、排出名次，并找出增长最快的码头；这些数据是<b>分批录入</b>的。</p>
+      <div class="body row">
+        <div class="pains">
+          <div class="card pain" data-step="1" data-anim="left"><h3><span class="ic"><svg class="ic-s"><use href="#i-plus"/></svg></span>分批录入</h3><p>随时插入新数据，插入后序列仍然按吞吐量<b>降序</b>排好</p></div>
+          <div class="card pain" data-step="1" data-anim="left"><h3><span class="ic"><svg class="ic-s"><use href="#i-sort"/></svg></span>完整排序</h3><p>对全部数据做一次完整排序，并与直接插入排序比较效率</p></div>
+          <div class="card pain" data-step="1" data-anim="left"><h3><span class="ic"><svg class="ic-s"><use href="#i-search"/></svg></span>按名称查询</h3><p>输入码头名称，就能查到它的吞吐量和当前排名</p></div>
+          <div class="card pain ext" data-step="1" data-anim="left"><h3><span class="ic"><svg class="ic-s"><use href="#i-trend"/></svg></span>扩展需求</h3><p>根据去年吞吐量算出同比增长率，找出增长最快的码头</p></div>
+        </div>
+        <div class="card goals" data-step="2" data-anim="right">
+          <h3><span class="ic"><svg class="ic-s"><use href="#i-check"/></svg></span>项目目标与衡量标准</h3>
+          <ul class="goal-list">
+            <li><span class="g">G1</span><span class="t">顺序表存储</span><span class="d">连续数组 + length 字段，<span class="fn">data[0]</span> 作哨兵，不用链表或第三方容器</span></li>
+            <li><span class="g">G2</span><span class="t">排序对比实验</span><span class="d">快速排序 vs 直接插入排序：比较次数、移动次数、耗时，并校验结果一致</span></li>
+            <li><span class="g">G3</span><span class="t">有序直接插入</span><span class="d">每录入一条就插到正确位置，序列始终保持降序</span></li>
+            <li><span class="g">G4</span><span class="t">按名称查询</span><span class="d">返回吞吐量、当前名次（并列同名次）、查找比较次数</span></li>
+            <li><span class="g">G5</span><span class="t">增长榜</span><span class="d">按同比增长率排名，在副本上排序，不打乱主表</span></li>
+            <li><span class="g">G6</span><span class="t">前端可视化</span><span class="d">插入过程动画、算法对比图表，视觉风格统一</span></li>
+          </ul>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>左边是需求：核心矛盾是「分批录入」和「随时有序」并存——这正是有序直接插入的用武之地。</p>
+        <p>右边六个目标都带可验收的衡量标准，后面每一页都会对应回来。</p>
+      </aside>
+    </section>
+
+    <!-- ============ 04 总体架构 ============ -->
+    <section class="slide" id="s-arch" data-chapter="01" data-chapter-name="背景与架构" data-title="总体架构">
+      <div class="eyebrow"><span class="ch">01</span><i class="rule"></i><span>背景与架构</span></div>
+      <h2>总体架构：<em>零依赖的 C 后端</em> + 可降级的 React 前端</h2>
+      <div class="body">
+        <div class="arch">
+          <div class="card band" data-step="1">
+            <div class="lab"><b>前端</b><span>React 18 · TypeScript<br>Vite 5</span></div>
+            <div class="in">
+              <div class="node fe"><h4><svg class="ic-s"><use href="#i-grid"/></svg>页面层</h4><div class="chips"><span>总览</span><span>数据录入</span><span>排名榜单</span><span>码头查询</span><span>算法实验室</span><span>增长榜</span></div><p>React Router · 路由级懒加载</p></div>
+              <div class="node fe"><h4><svg class="ic-s"><use href="#i-play"/></svg>可视化组件</h4><p><span class="fn s">InsertionVisualizer</span> <span class="fn s">TracePlayer</span><br>Framer Motion 布局动画 · Recharts 图表<br>用后端返回的轨迹逐帧回放</p></div>
+              <div class="node fe"><h4><svg class="ic-s"><use href="#i-layers"/></svg>数据层</h4><p><span class="fn s">hooks.ts</span> → <span class="fn s">client.ts</span><br>后端不可用 → <span class="fn s">mock.ts</span> 降级<br>TanStack Query 缓存 · 15 s 轮询</p></div>
+            </div>
+          </div>
+          <div class="pipe" data-step="2"><b>HTTP/1.1 · JSON</b><span>Vite 代理 /api → localhost:8080</span><span>统一信封 { code, message, data }</span><span>13 个方法与路径组合</span></div>
+          <div class="card band" data-step="3">
+            <div class="lab"><b>后端</b><span>C11 · 零第三方依赖<br>单线程 Socket</span></div>
+            <div class="in">
+              <div class="node"><h4><svg class="ic-s"><use href="#i-server"/></svg><span class="fn">http_server.c</span></h4><p>Socket 收发 · HTTP/1.1 解析<br>URL 解码 · CORS<br>头 ≤ 16 KiB · 正文 ≤ 1 MiB</p></div>
+              <svg class="arw"><use href="#i-arrow"/></svg>
+              <div class="node"><h4><svg class="ic-s"><use href="#i-globe"/></svg><span class="fn">router.c</span></h4><p>路由表分发 · JSON 封装<br>写操作事务化<br>统一信封 { code, message, data }</p></div>
+              <svg class="arw"><use href="#i-arrow"/></svg>
+              <div class="node core"><h4><svg class="ic-s"><use href="#i-cpu"/></svg>核心算法</h4><p><span class="fn">seqlist.c</span> 顺序表 · 有序插入<br><span class="fn">sort.c</span> 两种排序 · 计数计时<br><span class="fn">search.c</span> 查找 · 排名 · 增长榜<br>1 次 <span class="fn">terminal_before</span> = 1 次比较</p></div>
+              <svg class="arw"><use href="#i-arrow"/></svg>
+              <div class="node"><h4><svg class="ic-s"><use href="#i-db"/></svg><span class="fn">storage.c</span></h4><p>CSV 原子保存<br>启动逐行有序插入恢复<br>data/terminals.csv</p></div>
+            </div>
+          </div>
+          <div class="arch-foot" data-step="3">
+            <span class="tag t"><i class="dot"></i><span class="fn t" style="border:0;background:none;padding:0">cli.c</span> 中文命令行菜单，与 HTTP 服务共用同一套核心</span>
+            <span class="tag"><i class="dot"></i>Tailwind CSS · Design Tokens</span>
+            <span class="tag"><i class="dot"></i>TanStack Query · Zustand</span>
+            <span class="tag"><i class="dot"></i>手写 JSON / StrBuf，不引入第三方库</span>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>前端三层：页面、可视化组件、数据层。数据层先探测后端健康检查，失败就切到 Mock 模式——Mock 用 TypeScript 重新实现了同一套算法，所以演示不会中断。</p>
+        <p>后端只有一个进程、一个线程：自己写的 HTTP 解析 → 路由表 → 三个算法模块 → CSV 存储。命令行菜单复用同一套核心。</p>
+      </aside>
+    </section>
+    <!-- ============ 05 数据结构设计 ============ -->
+    <section class="slide" id="s-ds" data-chapter="02" data-chapter-name="数据结构与算法" data-title="数据结构设计">
+      <div class="eyebrow"><span class="ch">02</span><i class="rule"></i><span>数据结构与算法</span></div>
+      <h2>顺序表 + 哨兵：<em>下标即位置</em></h2>
+      <p class="lead">全部码头记录放在一个连续数组里：<b>data[1..length]</b> 是有效元素，<b>data[0]</b> 留作哨兵——与教材中直接插入排序的写法完全一致。</p>
+      <div class="body row">
+        <div style="flex:0 0 668px">
+          <figure class="codefig" data-step="1" data-anim="left">
+            <figcaption><i class="dot"></i>backend/include/common.h<span class="ex">节选</span></figcaption>
+            <pre class="code md" data-hl="11-13"><script type="text/plain">
+#define MAXSIZE  2000            /* 顺序表容量 */
+#define NAME_LEN 64              /* 名称字节数（UTF-8） */
+
+typedef struct {
+    char      name[NAME_LEN];
+    long long throughput;        /* 本年吞吐量（吨） */
+    long long lastYear;          /* 去年吞吐量，0 = 无数据 */
+} Terminal;
+
+typedef struct {
+    Terminal data[MAXSIZE + 1];  /* data[0] 作哨兵 */
+    int      length;
+} SeqList;
+
+typedef struct {
+    long long comparisons;       /* 关键字比较次数 */
+    long long moves;             /* 记录移动次数 */
+    double    timeMs;            /* 耗时（毫秒） */
+} SortStats;
+</script></pre>
+          </figure>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+          <div class="grid g2" style="flex:1">
+            <div class="card dcard" data-step="2">
+              <div class="dh"><b>1</b><h3>下标即位置</h3></div>
+              <p>第 i 个元素的物理位置就是 i。指针 i 一直减到 0 时，与哨兵自身比较结果为假，循环自然结束。</p>
+              <div class="marr"><i class="s">0<small>哨兵</small></i><i>1</i><i>2</i><i>3</i><i class="e">…</i><i>length</i></div>
+            </div>
+            <div class="card dcard" data-step="2">
+              <div class="dh"><b>2</b><h3>整数吞吐量</h3></div>
+              <p>吞吐量用 <span class="fn">long long</span>（吨）存储，判断并列时没有浮点误差；合法范围 0 – 10¹³。</p>
+              <div class="formula">throughput: long long<br>lastYear: long long · 0 = 无数据</div>
+            </div>
+            <div class="card dcard" data-step="2">
+              <div class="dh"><b>3</b><h3>全序比较规则</h3></div>
+              <p><span class="fn">terminal_before</span>：吞吐量大的排前面；相同时按名称 UTF-8 字节序升序。快排（不稳定）与插入排序（稳定）的结果因此可以逐项比对。</p>
+              <div class="formula">a.throughput &gt; b.throughput<br>|| (== &amp;&amp; strcmp(a.name, b.name) &lt; 0)</div>
+            </div>
+            <div class="card dcard" data-step="2">
+              <div class="dh"><b>4</b><h3>并列同名次</h3></div>
+              <p>名次 = 吞吐量<b>严格更大</b>的记录数 + 1。相同吞吐量的码头名次相同，榜单形如 1、2、2、4。</p>
+              <div class="rankchips"><i class="r1">1</i><i class="r2">2</i><i class="r2">2</i><i>4</i><i>5</i></div>
+            </div>
+          </div>
+          <div class="consts" data-step="3">
+            <span class="chip">MAXSIZE <b>2000</b></span>
+            <span class="chip">NAME_LEN <b>64</b></span>
+            <span class="chip">TRACE_MAX <b>400</b></span>
+            <span class="chip">BENCH_MAX_N <b>20000</b></span>
+            <span class="chip">MAX_VOLUME <b>10¹³</b></span>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>结构体只有三个：Terminal 一条记录，SeqList 顺序表，SortStats 统计计数。</p>
+        <p>两个关键设计：下标从 1 开始、data[0] 作哨兵，这样插入循环不需要单独判断越界；吞吐量用整数，并列判断没有浮点误差。</p>
+        <p>全序规则让「不稳定」的快排和「稳定」的插入排序输出完全一致，实验里才能逐项校验。</p>
+      </aside>
+    </section>
+
+    <!-- ============ 06 有序直接插入 ============ -->
+    <section class="slide" id="s-insert" data-chapter="02" data-chapter-name="数据结构与算法" data-title="有序直接插入">
+      <div class="eyebrow"><span class="ch">02</span><i class="rule"></i><span>数据结构与算法 · 核心</span></div>
+      <h2>有序直接插入：<em>每录入一条，榜单依然降序</em></h2>
+      <div class="body row" style="margin-top:24px">
+        <div style="flex:0 0 690px">
+          <figure class="codefig" data-step="0" data-anim="left">
+            <figcaption><i class="dot"></i>backend/src/seqlist.c · seqlist_ordered_insert<span class="ex">节选</span></figcaption>
+            <pre class="code" data-hl-steps="1:5;2:7-15;3:16-20"><script type="text/plain">
+int seqlist_ordered_insert(SeqList *L, const Terminal *e,
+                           SortStats *st, TraceStep *trace, …)
+{
+    if (L->length >= MAXSIZE) return ERR_FULL;
+    L->data[0] = *e;                    /* ① 哨兵 */
+    int i = L->length;
+    for (;;) {
+        int before = terminal_before(&L->data[0], &L->data[i], st);
+        record_step(…, STEP_COMPARE, i, before);
+        if (!before) break;             /* 与哨兵比较为假，自然停下 */
+        L->data[i + 1] = L->data[i];    /* ② 后移一格 */
+        if (st) ++st->moves;
+        record_step(…, STEP_SHIFT, i, i + 1);
+        --i;
+    }
+    L->data[i + 1] = L->data[0];        /* ③ 落位 */
+    if (st) ++st->moves;
+    record_step(…, STEP_PLACE, i + 1, 0);
+    ++L->length;
+    return i + 1;                       /* 插入位置（从 1 开始） */
+}
+</script></pre>
+          </figure>
+          <p class="fnote" data-step="3"><span class="fn">record_step</span> 把每一步比较 / 后移 / 落位写入轨迹（最多 400 步），前端据此逐帧回放；名称查重由调用方负责，计数只反映插入算法本身。</p>
+        </div>
+        <div style="flex:1;min-width:0">
+          <div class="id" id="insertDemo">
+            <div class="id-cap"><b>…</b><span>已有 6 个码头按吞吐量降序排列；新元素 e = 7,000 万吨等待插入</span></div>
+            <div class="id-stage">
+              <svg class="id-arc" viewBox="0 0 704 76"><path d=""/></svg>
+              <div class="id-bubble"></div>
+              <div class="id-row">
+                <div class="id-cell ghost" style="--pos:7"><div class="id-box"><em>空位</em></div></div>
+                <div class="id-cell" data-v="9850" style="--pos:1"><div class="id-box"><b>北仑</b><i>9,850</i></div></div>
+                <div class="id-cell" data-v="8630" style="--pos:2"><div class="id-box"><b>洋山</b><i>8,630</i></div></div>
+                <div class="id-cell" data-v="7240" style="--pos:3"><div class="id-box"><b>前湾</b><i>7,240</i></div></div>
+                <div class="id-cell" data-v="6580" style="--pos:4"><div class="id-box"><b>南沙</b><i>6,580</i></div></div>
+                <div class="id-cell" data-v="6120" style="--pos:5"><div class="id-box"><b>北疆</b><i>6,120</i></div></div>
+                <div class="id-cell" data-v="5760" style="--pos:6"><div class="id-box"><b>盐田</b><i>5,760</i></div></div>
+              </div>
+              <div class="id-new" style="--pos:7;--row:0"><div class="id-box"><b>演示</b><i>7,000</i></div><span class="tag-e">新元素 e</span></div>
+              <div class="id-ixrow"><span style="--pos:0">0</span><span style="--pos:1">1</span><span style="--pos:2">2</span><span style="--pos:3">3</span><span style="--pos:4">4</span><span style="--pos:5">5</span><span style="--pos:6">6</span><span style="--pos:7">7</span></div>
+              <div class="id-ptr" style="--pos:6">▲ i</div>
+            </div>
+            <div class="stats" data-step="0">
+              <div class="stat"><label>比较次数 comparisons</label><b data-k="cmp">0</b></div>
+              <div class="stat"><label>移动次数 moves</label><b data-k="mov">0</b></div>
+              <div class="stat"><label>插入位置 insertPosition</label><b data-k="pos" class="pending">待定</b></div>
+            </div>
+            <table class="ctable" data-step="3">
+              <thead><tr><th>情况</th><th>比较次数</th><th>移动次数</th></tr></thead>
+              <tbody>
+                <tr><td>最好 · 新元素最小，直接放表尾</td><td class="n">1</td><td class="n">1</td></tr>
+                <tr><td>最坏 · 新元素最大，要插到表头</td><td class="n">n + 1</td><td class="n">n + 1</td></tr>
+                <tr><td>平均</td><td class="n">≈ n / 2</td><td class="n">≈ n / 2</td></tr>
+              </tbody>
+            </table>
+            <div class="cchips" data-step="3"><span class="tag o">时间 O(n)</span><span class="tag o">额外空间 O(1)</span><span class="tag">插入后仍降序</span></div>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>这是全项目的核心。算法和教材一致：哨兵放 data[0]，从表尾向前比较，需要后移就后移一格，最后把哨兵放进空位。</p>
+        <p>演示：插入 7,000 万吨的新码头。① 先放进哨兵位；② 从 i = 6 往前比：比 5,760、6,120、6,580 大，这三个依次后移；比到 7,240 时条件为假，循环结束；③ 落位到第 4 位。</p>
+        <p>计数规则：一次 terminal_before 算一次比较，写入正式表位算一次移动——所以本例是 4 次比较、4 次移动。</p>
+      </aside>
+    </section>
+
+    <!-- ============ 07 排序对比实验 ============ -->
+    <section class="slide" id="s-sort" data-chapter="02" data-chapter-name="数据结构与算法" data-title="排序对比实验">
+      <div class="eyebrow"><span class="ch">02</span><i class="rule"></i><span>数据结构与算法 · 完整排序</span></div>
+      <h2>快速排序 vs 直接插入排序：<em>同一份输入，量化对比</em></h2>
+      <div class="body row" style="margin-top:24px">
+        <div style="flex:0 0 690px;display:flex;flex-direction:column;gap:14px">
+          <figure class="codefig" data-step="1" data-anim="left">
+            <figcaption><i class="dot"></i>backend/src/sort.c · 三数取中 + 只递归较短一侧</figcaption>
+            <pre class="code"><script type="text/plain">
+static int median_index(const Terminal *r, int low, int high,
+                        SortStats *st)
+{
+    int a = low, b = low + (high - low) / 2, c = high;
+    if (terminal_before(&r[b], &r[a], st)) {
+        int tmp = a; a = b; b = tmp;
+    }
+    if (terminal_before(&r[b], &r[c], st)) return b;
+    return terminal_before(&r[a], &r[c], st) ? c : a;
+}
+static void quick_range(Terminal *r, int low, int high, SortStats *st)
+{
+    while (low < high) {
+        int p = partition(r, low, high, st);
+        if (p - low < high - p) {
+            quick_range(r, low, p - 1, st);  low = p + 1;
+        } else {
+            quick_range(r, p + 1, high, st); high = p - 1;
+        }
+    }
+}
+</script></pre>
+          </figure>
+        </div>
+        <div style="flex:1;min-width:0">
+          <div class="bench">
+            <div class="bench-head" data-step="2"><span class="tag o"><i class="dot"></i>POST /api/sort/benchmark</span><span class="tag"><i class="dot"></i>n = 10,000</span><span class="tag"><i class="dot"></i>随机分布</span><span class="tag"><i class="dot"></i>重复 5 次</span></div>
+            <div class="brow" data-step="2">
+              <div class="top"><i class="dot" style="background:var(--teal)"></i><b>快速排序</b><span>O(n log n) · 不稳定</span><em><span data-count="143466">0</span><small>次比较</small></em></div>
+              <div class="trk"><i class="t" style="--w:0.57%;min-width:5px"></i></div>
+            </div>
+            <div class="brow" data-step="2">
+              <div class="top"><i class="dot" style="background:var(--sky)"></i><b>直接插入排序</b><span>O(n²) · 稳定</span><em><span data-count="25081822">0</span><small>次比较</small></em></div>
+              <div class="trk"><i class="s" style="--w:100%"></i></div>
+            </div>
+            <div class="stats" data-step="3">
+              <div class="stat two"><label>移动次数</label><div class="pair"><span class="t"><b data-count="64511">0</b><small>快排</small></span><span class="s"><b data-count="25081813" data-dur="1500">0</b><small>插入排序</small></span></div></div>
+              <div class="stat two"><label>平均耗时</label><div class="pair"><span class="t"><b><span data-count="0.675" data-dec="3">0</span><small>ms</small></b><small>快排</small></span><span class="s"><b><span data-count="65.67" data-dec="3" data-dur="1500">0</span><small>ms</small></b><small>插入排序</small></span></div></div>
+              <div class="stat ok"><label>结果一致性 consistent</label><b class="ok"><svg class="ic-s"><use href="#i-check"/></svg>true</b></div>
+            </div>
+            <div class="verdict" data-step="3"><b>结论</b>n = 10,000 时，插入排序的比较次数是快排的 <em>175 倍</em>、耗时 <em>97 倍</em>，两者输出逐项相同。</div>
+            <div class="grid g2" style="gap:12px">
+              <div class="card mini" data-step="3"><h3><span class="fn">insertion_sort</span></h3><p>哨兵版教材实现，<b>稳定</b>。输入已降序时比较 n − 1 次、移动 0 次。</p></div>
+              <div class="card mini" data-step="3"><h3><span class="fn">run_sort_benchmark</span></h3><p>同一份输入复制 <b>repeat</b> 次：计数取首次，耗时取平均；复制不计时。</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>快排的两个工程细节：三数取中选枢轴，避免有序输入退化成 O(n²)；只递归较短一侧，递归栈不超过 O(log n)。</p>
+        <p>右边的数据是本机实测：n = 10,000 随机数据，快排 14.3 万次比较、0.675 毫秒；插入排序 2,508 万次比较、65.67 毫秒。</p>
+        <p>注意比较次数和耗时都是 100 倍量级的差距，但结果完全一致——因为我们用了全序比较规则。</p>
+      </aside>
+    </section>
+
+    <!-- ============ 08 查找、排名与增长榜 ============ -->
+    <section class="slide" id="s-search" data-chapter="02" data-chapter-name="数据结构与算法" data-title="查找、排名与增长榜">
+      <div class="eyebrow"><span class="ch">02</span><i class="rule"></i><span>数据结构与算法 · 查找</span></div>
+      <h2>查找、并列名次与增长榜：<em>都不打乱主表</em></h2>
+      <div class="body grid g3" style="margin-top:26px">
+        <div class="card scol" data-step="1">
+          <div class="hd"><span class="ic"><svg class="ic-s"><use href="#i-search"/></svg></span><h3>按名称顺序查找</h3></div>
+          <pre class="code sm nonum"><script type="text/plain">
+for (int i = 1; i <= L->length; ++i) {
+    ++*cmp;
+    if (strcmp(L->data[i].name, name) == 0)
+        return i;
+}
+return 0;   /* 未命中：比较 n 次 */
+</script></pre>
+          <ul>
+            <li>主表按吞吐量排序，名称不是排序键 → 只能<b>顺序查找</b></li>
+            <li>返回位置、名次、百分位与<b>查找比较次数</b></li>
+            <li>未命中时由 <span class="fn">suggest_names</span> 给子串联想，按主榜顺序至多 8 条</li>
+          </ul>
+          <div class="svis">
+            <div class="scells"><i>北仑</i><i>洋山</i><i class="hit">前湾</i><i>南沙</i><i>北疆</i><i>盐田</i></div>
+            <p>从 data[1] 起逐个比较名称：命中「前湾」→ 位置 3，比较 3 次</p>
+          </div>
+          <div class="foot"><span class="fn">search_by_name</span><span class="tag">O(n) · 空间 O(1)</span></div>
+        </div>
+        <div class="card scol" data-step="2">
+          <div class="hd"><span class="ic t"><svg class="ic-s"><use href="#i-trophy"/></svg></span><h3>并列名次</h3></div>
+          <pre class="code sm nonum"><script type="text/plain">
+int seqlist_rank_at(const SeqList *L, int i)
+{
+    while (i > 1 && L->data[i - 1].throughput
+                  == L->data[i].throughput) --i;
+    return i;   /* 组首下标 = 名次 */
+}
+</script></pre>
+          <ul>
+            <li>吞吐量相同的记录必然相邻 → 向前回退到<b>组首</b></li>
+            <li>组首下标 = 严格更大的记录数 + 1</li>
+            <li>百分位 = (码头数 − 名次) / 码头数</li>
+          </ul>
+          <div class="rankchips"><i class="r1">1</i><i class="r2">2</i><i class="r2">2</i><i>4</i><i>5</i><span>名次 1, 2, 2, 4</span></div>
+          <div class="foot"><span class="fn">seqlist_rank_at</span><span class="tag">至多 O(n)</span></div>
+        </div>
+        <div class="card scol" data-step="3">
+          <div class="hd"><span class="ic s"><svg class="ic-s"><use href="#i-trend"/></svg></span><h3>增长榜</h3></div>
+          <pre class="code sm nonum"><script type="text/plain">
+for (int i = 1; i <= L->length; ++i) {
+    if (L->data[i].lastYear <= 0) continue;
+    int j = count;
+    while (j > 0 && faster_growth(&L->data[i],
+                       &L->data[outIdx[j - 1]])) {
+        outIdx[j] = outIdx[j - 1];
+        --j;
+    }
+    outIdx[j] = i;   /* 只写下标，主表只读 */
+}
+</script></pre>
+          <ul>
+            <li>对<b>下标数组</b>做稳定插入，主表只读 → 不打乱主榜</li>
+            <li><span class="fn">faster_growth</span> 用整数除法精确比较两个比值，避免 10¹³ 交叉相乘溢出与 double 舍入</li>
+            <li>去年 ≤ 0 的码头不参评</li>
+          </ul>
+          <div class="svis">
+            <div class="yoy"><span>去年</span><div class="trk"><i class="bar g" style="--w:79.9%"></i></div><em>2,180</em></div>
+            <div class="yoy"><span>今年</span><div class="trk"><i class="bar t" style="--w:100%"></i></div><em>2,730</em></div>
+            <p>北部湾港·钦州码头（万吨）：增长率 +25.2%，增长榜第 1，主榜第 11</p>
+          </div>
+          <div class="foot"><span class="fn">growth_ranking</span><span class="tag">O(n·top) · 输出 O(top)</span></div>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>查找：名称不是排序键，所以是顺序查找，O(n)。接口会如实返回比较次数，前端把它显示出来。</p>
+        <p>并列名次：相同吞吐量一定相邻，向前回退到组首就得到名次——所以榜单是 1、2、2、4 而不是 1、2、3、4。</p>
+        <p>增长榜：只对下标排序，主表一个字节都不改。比较增长率时没有用浮点，而是整数除法逐级比较，量级到 10¹³ 也不会溢出。</p>
+      </aside>
+    </section>
+    <!-- ============ 09 后端关键函数地图 ============ -->
+    <section class="slide" id="s-mods" data-chapter="03" data-chapter-name="系统实现" data-title="后端关键函数地图">
+      <div class="eyebrow"><span class="ch">03</span><i class="rule"></i><span>系统实现 · 后端</span></div>
+      <h2>后端关键函数地图：<em>9 个模块，2,663 行 C</em></h2>
+      <div class="body" style="margin-top:24px">
+        <div class="mods">
+          <div class="card mod core" data-step="1">
+            <div class="mh"><svg class="ic-s"><use href="#i-box"/></svg><span class="fn">seqlist.c</span><em>105 行</em></div>
+            <ul class="fns">
+              <li><span class="fn">seqlist_ordered_insert</span><span class="txt">有序插入 · 计数 · 轨迹</span></li>
+              <li><span class="fn">terminal_before</span><span class="txt">全序比较，调用一次 = 比较一次</span></li>
+              <li><span class="fn">seqlist_delete / update</span><span class="txt">删除前移 / 先删后重插</span></li>
+              <li><span class="fn">seqlist_rank_at</span><span class="txt">并列名次：回退到组首</span></li>
+            </ul>
+          </div>
+          <div class="card mod core" data-step="1">
+            <div class="mh"><svg class="ic-s"><use href="#i-sort"/></svg><span class="fn">sort.c</span><em>194 行</em></div>
+            <ul class="fns">
+              <li><span class="fn">quick_sort</span><span class="txt">三数取中 · 挖坑分区 · 短侧递归</span></li>
+              <li><span class="fn">insertion_sort</span><span class="txt">哨兵版 · 稳定 · 额外空间 O(1)</span></li>
+              <li><span class="fn">run_sort_benchmark</span><span class="txt">重复实验 · 计数取首次 · 耗时取平均</span></li>
+              <li><span class="fn">generate_dataset</span><span class="txt">可复现伪随机 · 四种初始分布</span></li>
+            </ul>
+          </div>
+          <div class="card mod core" data-step="1">
+            <div class="mh"><svg class="ic-s"><use href="#i-search"/></svg><span class="fn">search.c</span><em>71 行</em></div>
+            <ul class="fns">
+              <li><span class="fn">search_by_name</span><span class="txt">顺序查找 · 返回比较次数</span></li>
+              <li><span class="fn">suggest_names</span><span class="txt">子串联想 · 按主榜顺序</span></li>
+              <li><span class="fn">growth_ranking</span><span class="txt">下标稳定插入 · 主表只读</span></li>
+              <li><span class="fn">faster_growth</span><span class="txt">整数除法精确比较两个比值</span></li>
+            </ul>
+          </div>
+          <div class="card mod" data-step="2">
+            <div class="mh"><svg class="ic-s"><use href="#i-db"/></svg><span class="fn">storage.c</span><em>238 行</em></div>
+            <ul class="fns">
+              <li><span class="fn">storage_load</span><span class="txt">逐行有序插入恢复数据</span></li>
+              <li><span class="fn">storage_save</span><span class="txt">写锁 + fsync + rename 原子替换</span></li>
+              <li><span class="fn">storage_seed</span><span class="txt">12 条示例数据</span></li>
+              <li><span class="fn">normalize_name / valid_volume</span><span class="txt">名称与吞吐量校验</span></li>
+            </ul>
+          </div>
+          <div class="card mod" data-step="2">
+            <div class="mh"><svg class="ic-s"><use href="#i-code"/></svg><span class="fn">json.c</span><em>369 行</em></div>
+            <ul class="fns">
+              <li><span class="fn">json_parse</span><span class="txt">递归下降 · 深度 ≤ 32 · 中文错误信息</span></li>
+              <li><span class="fn">json_get_ll</span><span class="txt">只接受整数字面量，不经 double</span></li>
+              <li><span class="fn">json_get_string</span><span class="txt">按 (key_len, memcmp) 精确匹配</span></li>
+              <li><span class="fn">json_free</span><span class="txt">沿容器层迭代释放</span></li>
+            </ul>
+          </div>
+          <div class="card mod" data-step="2">
+            <div class="mh"><svg class="ic-s"><use href="#i-file"/></svg><span class="fn">strbuf.c</span><em>133 行</em></div>
+            <ul class="fns">
+              <li><span class="fn">sb_appendf</span><span class="txt">两遍 vsnprintf：先量长度再写入</span></li>
+              <li><span class="fn">sb_append_json_string</span><span class="txt">JSON 字符串转义</span></li>
+              <li><span class="fn">utf8_next</span><span class="txt">UTF-8 码点解码</span></li>
+              <li><span class="fn">sb_append_bytes</span><span class="txt">倍增扩容 · 失败状态可查询</span></li>
+            </ul>
+          </div>
+          <div class="card mod" data-step="3">
+            <div class="mh"><svg class="ic-s"><use href="#i-server"/></svg><span class="fn">http_server.c</span><em>425 行</em></div>
+            <ul class="fns">
+              <li><span class="fn">http_serve</span><span class="txt">单线程 accept 循环 · 5 s 超时</span></li>
+              <li><span class="fn">url_decode</span><span class="txt">百分号解码 · 拒绝截断与 %00</span></li>
+              <li><span class="fn">read_request</span><span class="txt">头 ≤ 16 KiB · 正文 ≤ 1 MiB</span></li>
+              <li><span class="fn">respond / log_request</span><span class="txt">响应头与 CORS · 彩色访问日志</span></li>
+            </ul>
+          </div>
+          <div class="card mod" data-step="3">
+            <div class="mh"><svg class="ic-s"><use href="#i-globe"/></svg><span class="fn">router.c</span><em>618 行</em></div>
+            <ul class="fns">
+              <li><span class="fn">router_dispatch</span><span class="txt">路由表分发 · 13 个处理函数</span></li>
+              <li><span class="fn">insert_one / batch</span><span class="txt">单条与批量录入，逐条报错</span></li>
+              <li><span class="fn">append_item / trace</span><span class="txt">组装 JSON 响应与轨迹</span></li>
+              <li><span class="fn">写操作事务</span><span class="txt">副本执行 → 存盘成功才发布</span></li>
+            </ul>
+          </div>
+          <div class="card mod" data-step="3">
+            <div class="mh"><svg class="ic-s"><use href="#i-term"/></svg><span class="fn">cli.c</span><em>454 行</em></div>
+            <ul class="fns">
+              <li><span class="fn">cli_run</span><span class="txt">10 项中文菜单 · 与 HTTP 共用核心</span></li>
+              <li><span class="fn">utf8_display_width</span><span class="txt">中英文混排表格对齐</span></li>
+              <li><span class="fn">print_trace</span><span class="txt">在终端打印插入轨迹</span></li>
+              <li><span class="fn">commit</span><span class="txt">副本写盘成功才替换主表</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>第一排是三个算法模块，只有 370 行，是课程知识点的核心。</p>
+        <p>后两排是让它跑起来的工程代码：存储、JSON、字符串、HTTP、路由、命令行，全部手写，不依赖任何第三方库。</p>
+        <p>路由模块最大（618 行），因为 13 个接口的校验、事务和 JSON 组装都在这里。</p>
+      </aside>
+    </section>
+
+    <!-- ============ 10 HTTP 接口 ============ -->
+    <section class="slide" id="s-api" data-chapter="03" data-chapter-name="系统实现" data-title="HTTP 接口">
+      <div class="eyebrow"><span class="ch">03</span><i class="rule"></i><span>系统实现 · 接口</span></div>
+      <h2>13 个 HTTP 接口：<em>统一信封，事务写入</em></h2>
+      <div class="body row" style="margin-top:24px">
+        <div class="card api" data-step="1" data-anim="left">
+          <table>
+            <thead><tr><th style="width:86px">方法</th><th style="width:300px">路径</th><th>作用</th></tr></thead>
+            <tbody>
+              <tr><td><span class="m get">GET</span></td><td class="p">/api/health</td><td>健康检查：版本号、当前条数、容量</td></tr>
+              <tr><td><span class="m get">GET</span></td><td class="p">/api/terminals</td><td>完整排名榜：名次、吞吐量、份额、同比</td></tr>
+              <tr><td><span class="m get">GET</span></td><td class="p">/api/terminals/search?name=</td><td>按名称查询：名次、百分位、邻居、比较次数</td></tr>
+              <tr><td><span class="m get">GET</span></td><td class="p">/api/terminals/suggest?q=</td><td>名称联想（子串匹配，至多 8 条）</td></tr>
+              <tr><td><span class="m get">GET</span></td><td class="p">/api/growth?top=</td><td>增长榜：增长率排名，不改动主表</td></tr>
+              <tr><td><span class="m post">POST</span></td><td class="p">/api/terminals</td><td>单条有序插入：位置、比较 / 移动次数、轨迹</td></tr>
+              <tr><td><span class="m post">POST</span></td><td class="p">/api/terminals/batch</td><td>批量录入（≤ 500 条），失败条目单独报错</td></tr>
+              <tr><td><span class="m put">PUT</span></td><td class="p">/api/terminals</td><td>修改 = 删除 + 按新吞吐量重新有序插入</td></tr>
+              <tr><td><span class="m del">DELETE</span></td><td class="p">/api/terminals?name=</td><td>删除：后续元素依次前移</td></tr>
+              <tr><td><span class="m post">POST</span></td><td class="p">/api/sort/benchmark</td><td>单次排序对比实验</td></tr>
+              <tr><td><span class="m post">POST</span></td><td class="p">/api/sort/scaling</td><td>多规模实验（至多 10 个规模）</td></tr>
+              <tr><td><span class="m post">POST</span></td><td class="p">/api/data/seed</td><td>载入 12 条示例数据</td></tr>
+              <tr><td><span class="m post">POST</span></td><td class="p">/api/data/reset</td><td>清空全部数据</td></tr>
+            </tbody>
+          </table>
+          <p class="api-foot">全部接口返回 UTF-8 的 JSON；查询参数里的中文做百分号解码；响应带 CORS 头，浏览器可直接调用。</p>
+        </div>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px">
+          <div class="card slim" data-step="2" data-anim="right">
+            <h3><span class="ic"><svg class="ic-s"><use href="#i-code"/></svg></span>统一响应信封</h3>
+            <pre class="code sm nonum" style="margin-top:10px"><script type="text/plain">
+{ "code": 0, "message": "ok", "data": { … } }
+</script></pre>
+            <p style="margin-top:9px">code ≠ 0 表示业务错误，HTTP 状态码同步：400 / 404 / 405 / 409 / 413 / 500。</p>
+          </div>
+          <div class="card slim" data-step="2" data-anim="right">
+            <h3><span class="ic"><svg class="ic-s"><use href="#i-shield"/></svg></span>错误码</h3>
+            <table class="errs">
+              <tbody>
+                <tr><td class="c">1001</td><td class="h">400</td><td>参数、编码或 JSON 不合法</td></tr>
+                <tr><td class="c">1002</td><td class="h">409</td><td>名称已存在</td></tr>
+                <tr><td class="c">1003</td><td class="h">400</td><td>顺序表已满（2,000 条）</td></tr>
+                <tr><td class="c">1004</td><td class="h">400</td><td>实验参数越界或算法 / 分布不合法</td></tr>
+                <tr><td class="c">2001</td><td class="h">404</td><td>修改或删除的码头不存在</td></tr>
+              </tbody>
+            </table>
+            <p class="errs-foot">4040 路由不存在 · 4050 方法不允许 · 4130 请求过大 · 5000 内部错误</p>
+          </div>
+          <div class="card slim tx" data-step="3" data-anim="right">
+            <h3><span class="ic"><svg class="ic-s"><use href="#i-lock"/></svg></span>写操作是事务</h3>
+            <div class="steps"><span>校验请求</span><svg class="arw"><use href="#i-arrow"/></svg><span>副本上执行</span><svg class="arw"><use href="#i-arrow"/></svg><span>原子存盘</span><svg class="arw"><use href="#i-arrow"/></svg><span>发布主表</span></div>
+            <p style="margin-top:9px">任何一步失败，主表都保持原样——不会出现「接口报错但数据已改」。</p>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>13 个方法与路径组合，五个查询、四个写操作、两个实验、两个数据管理。</p>
+        <p>所有响应都包在同一个信封里，前端只需要判断 code；错误码和 HTTP 状态一一对应。</p>
+        <p>写操作是事务：先在副本上做，存盘成功才替换主表，所以不会出现「接口报错但数据已经改了」。</p>
+      </aside>
+    </section>
+
+    <!-- ============ 11 前端页面与数据流 ============ -->
+    <section class="slide" id="s-pages" data-chapter="03" data-chapter-name="系统实现" data-title="前端页面与数据流">
+      <div class="eyebrow"><span class="ch">03</span><i class="rule"></i><span>系统实现 · 前端</span></div>
+      <h2>六个页面，一条数据流：<em>后端不在也能演示</em></h2>
+      <div class="body" style="margin-top:24px;display:flex;flex-direction:column;justify-content:center;gap:22px">
+        <div class="pages">
+          <div class="card page" data-step="1"><div class="ph"><span class="ic"><svg class="ic-s"><use href="#i-gauge"/></svg></span><b>总览</b><code>/</code></div><ul><li>4 张 KPI 卡：码头数、总吞吐量、榜首、增速最快</li><li>Top 10 横向柱状图 + 份额环形图</li><li>最近插入日志，点击即可回放</li><li>后端未启动时顶栏显示 Mock 模式，可一键重新检测</li></ul></div>
+          <div class="card page" data-step="1"><div class="ph"><span class="ic"><svg class="ic-s"><use href="#i-plus"/></svg></span><b>数据录入</b><code>/entry</code></div><ul><li>单条表单 + 插入过程可视化</li><li>批量导入：粘贴 CSV 或上传文件，先预览校验</li><li>名称重复、吞吐量非法即时提示</li><li>每次插入都记录日志，可随时回放</li></ul></div>
+          <div class="card page" data-step="1"><div class="ph"><span class="ic"><svg class="ic-s"><use href="#i-trophy"/></svg></span><b>排名榜单</b><code>/ranking</code></div><ul><li>前三名奖牌 · 内嵌吞吐量条形 · 同比箭头</li><li>编辑 / 删除，新插入的行高亮闪烁</li><li>筛选名称不改变名次；超过 100 条分页</li><li>导出 CSV</li></ul></div>
+          <div class="card page" data-step="1"><div class="ph"><span class="ic"><svg class="ic-s"><use href="#i-search"/></svg></span><b>码头查询</b><code>/query</code></div><ul><li>名称联想（200 ms 防抖）+ 键盘选择</li><li>巨号名次、百分位圆环、与邻居的差距</li><li>显示顺序查找的比较次数</li><li>未命中时给出「你是不是要找」联想</li></ul></div>
+          <div class="card page" data-step="1"><div class="ph"><span class="ic"><svg class="ic-s"><use href="#i-flask"/></svg></span><b>算法实验室</b><code>/lab</code></div><ul><li>参数面板：来源、规模、分布、算法、重复次数、种子</li><li>对比卡 + 柱状图（线性 / 对数）</li><li>规模曲线叠加 n·log₂n 与 n²/4 参考线</li><li>n ≥ 10,000 且含插入排序时提示耗时较长</li></ul></div>
+          <div class="card page" data-step="1"><div class="ph"><span class="ic"><svg class="ic-s"><use href="#i-trend"/></svg></span><b>增长榜</b><code>/growth</code></div><ul><li>增速冠军主卡 + 去年 / 今年对比</li><li>正负发散条形图，零线居中</li><li>Top 5 / Top 10 / 全部</li><li>说明卡片：增长榜在副本上排序，不改变主榜</li></ul></div>
+        </div>
+        <div class="flow" data-step="2">
+          <div class="frow">
+            <div class="fnode"><b><svg class="ic-s"><use href="#i-grid"/></svg>页面组件</b><span>pages/*.tsx · 路由级懒加载</span></div>
+            <svg class="arw"><use href="#i-arrow"/></svg>
+            <div class="fnode"><b><svg class="ic-s"><use href="#i-layers"/></svg>hooks.ts</b><span>TanStack Query：useQuery 缓存 · useMutation 后自动刷新</span></div>
+            <svg class="arw"><use href="#i-arrow"/></svg>
+            <div class="fnode"><b><svg class="ic-s"><use href="#i-globe"/></svg>client.ts</b><span>fetchJson · AbortController 超时 · 统一解析信封</span></div>
+            <svg class="arw"><use href="#i-arrow"/></svg>
+            <div class="fnode be"><b><svg class="ic-s"><use href="#i-server"/></svg>C 后端 :8080</b><span>13 个接口 · CSV 持久化</span></div>
+          </div>
+          <div class="fallback"><span class="fn t">mock.ts</span><span>健康检查失败或请求异常 → 自动降级到 Mock：用 TypeScript 重新实现同一套算法，数据存 localStorage；每 15 s 重新探测，后端恢复后提示切换（不会自动切回）。</span></div>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>六个页面对应六类需求：看全局、录数据、看榜单、查单个、做实验、看增长。</p>
+        <p>数据流只有一条：页面 → Query hooks → client → C 后端。client 先做健康检查，失败就切到 Mock。</p>
+        <p>Mock 不是假数据：用 TypeScript 把顺序表、插入排序、快排、查找全部重写了一遍，所以降级后功能依然完整。</p>
+      </aside>
+    </section>
+
+    <!-- ============ 12 插入过程可视化 ============ -->
+    <section class="slide" id="s-viz" data-chapter="03" data-chapter-name="系统实现" data-title="插入过程可视化">
+      <div class="eyebrow"><span class="ch">03</span><i class="rule"></i><span>系统实现 · 可视化</span></div>
+      <h2>插入过程可视化：<em>后端给轨迹，前端逐帧回放</em></h2>
+      <div class="body row" style="margin-top:24px">
+        <div style="flex:0 0 560px">
+          <figure class="codefig" data-step="1" data-anim="left">
+            <figcaption><i class="dot"></i>POST /api/terminals 的响应（节选）</figcaption>
+            <pre class="code sm"><script type="text/plain">
+{
+  "insertPosition": 4,
+  "comparisons": 10,
+  "moves": 10,
+  "trace": [
+    { "type": "compare", "index": 12, "result": true },
+    { "type": "shift",   "from": 12, "to": 13 },
+    { "type": "compare", "index": 11, "result": true },
+    { "type": "shift",   "from": 11, "to": 12 },
+    "…",
+    { "type": "compare", "index": 3,  "result": false },
+    { "type": "place",   "index": 4 }
+  ]
+}
+</script></pre>
+          </figure>
+          <p class="fnote" data-step="1">轨迹最多保留 400 步，超出后继续计数并返回 <span class="fn">traceTruncated</span>；前端回放时以插入位置收尾。</p>
+          <div class="pipe-line" data-step="1">
+            <div class="pstep"><span class="fn">record_step</span><small>C 后端记录</small></div>
+            <svg class="arw"><use href="#i-arrow"/></svg>
+            <div class="pstep"><span class="fn s">trace[]</span><small>JSON 响应</small></div>
+            <svg class="arw"><use href="#i-arrow"/></svg>
+            <div class="pstep"><span class="fn s">buildFrame</span><small>重放成帧</small></div>
+            <svg class="arw"><use href="#i-arrow"/></svg>
+            <div class="pstep"><span class="fn t">motion.div</span><small>布局动画</small></div>
+          </div>
+        </div>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px">
+          <div class="card win" data-step="2" data-anim="right">
+            <div class="win-bar"><i></i><i></i><i></i><span>InsertionVisualizer · 数据录入</span></div>
+            <div class="vmock">
+              <div class="id-stage" style="margin:34px 0 0">
+                <svg class="id-arc on" viewBox="0 0 704 76"><path d="M304,62 L304,78"/></svg>
+                <div class="id-bubble on" style="--mx:1.5"><span class="n">7,000 &lt; 7,240 ? 否</span></div>
+                <div class="id-row">
+                  <div class="id-cell sentinel" style="--pos:0"><div class="id-box"><em>哨兵</em></div></div>
+                  <div class="id-cell" style="--pos:1"><div class="id-box"><b>北仑</b><i>9,850</i></div></div>
+                  <div class="id-cell" style="--pos:2"><div class="id-box"><b>洋山</b><i>8,630</i></div></div>
+                  <div class="id-cell stop" style="--pos:3"><div class="id-box"><b>前湾</b><i>7,240</i></div></div>
+                  <div class="id-cell" style="--pos:4"><div class="id-box"><b>南沙</b><i>6,580</i></div></div>
+                  <div class="id-cell" style="--pos:5"><div class="id-box"><b>北疆</b><i>6,120</i></div></div>
+                  <div class="id-cell" style="--pos:6"><div class="id-box"><b>盐田</b><i>5,760</i></div></div>
+                </div>
+                <div class="id-new" style="--pos:3;--row:0"><div class="id-box"><b>演示</b><i>7,000</i></div></div>
+                <div class="id-ixrow"><span style="--pos:0">0</span><span style="--pos:1">1</span><span style="--pos:2">2</span><span class="on" style="--pos:3">3</span><span style="--pos:4">4</span><span style="--pos:5">5</span><span style="--pos:6">6</span></div>
+              </div>
+            </div>
+            <div class="rules">
+              <div class="rule"><span class="fn">compare</span><p>新元素浮到被比较格上方，描边闪烁：<b class="hl">是 = 橙</b> / <b class="hlt">否 = 青</b>，气泡显示比较式</p></div>
+              <div class="rule"><span class="fn s">shift</span><p>被比较格用 layout 动画右移一格，原位留下虚线空位</p></div>
+              <div class="rule"><span class="fn t">place</span><p>新元素弹簧落位并溅起涟漪，计数定格为后端返回的值</p></div>
+            </div>
+          </div>
+          <div class="card player" data-step="3" data-anim="right">
+            <div class="pbtns"><span class="pbtn"><svg class="ic-s"><use href="#i-prev"/></svg></span><span class="pbtn main"><svg class="ic-s"><use href="#i-play"/></svg></span><span class="pbtn"><svg class="ic-s"><use href="#i-next"/></svg></span><span class="pbtn"><svg class="ic-s"><use href="#i-replay"/></svg></span></div>
+            <div class="prange"><i style="width:30%"></i><b style="left:30%"></b></div>
+            <span class="pnum">6 / 20</span>
+            <div class="pseg"><span>0.5×</span><span class="on">1×</span><span>2×</span><span>4×</span></div>
+            <span class="fn">TracePlayer</span>
+          </div>
+          <p class="fnote" data-step="3" style="margin-top:0"><span class="fn s">buildFrame</span> 从第 0 步重放轨迹到当前步，得出每一帧的 cells / hole / focus 与比较、移动计数；伪代码面板同步高亮当前行。</p>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>后端不只返回「插入成功」，还返回完整的轨迹：每一步比较、后移、落位。</p>
+        <p>前端把轨迹重放成动画：新元素浮在被比较格上方，是橙色、否青色；后移用 layout 动画；落位用弹簧。</p>
+        <p>播放器支持暂停、单步、重播和 0.5 到 4 倍速，可以随时停下来讲解某一步。</p>
+      </aside>
+    </section>
+    <!-- ============ 13 工程实践与测试 ============ -->
+    <section class="slide" id="s-test" data-chapter="04" data-chapter-name="验证与总结" data-title="工程实践与测试">
+      <div class="eyebrow"><span class="ch">04</span><i class="rule"></i><span>验证与总结 · 工程</span></div>
+      <h2>工程实践与单元测试：<em>15 项断言，全部通过</em></h2>
+      <div class="body row" style="margin-top:24px">
+        <div class="pracs">
+          <div class="prac" data-step="1" data-anim="left"><span class="ic"><svg class="ic-s"><use href="#i-cpu"/></svg></span><div><b>零第三方依赖</b><p>C11 + POSIX Socket，手写 JSON 与 StrBuf。<span class="fn">make</span> 即可编译；<span class="fn">make test</span> / <span class="fn">make asan</span> / <span class="fn">make run</span> 各司其职。</p></div></div>
+          <div class="prac" data-step="1" data-anim="left"><span class="ic"><svg class="ic-s"><use href="#i-lock"/></svg></span><div><b>事务化写入</b><p>写路由先复制整张 SeqList 作草稿，在草稿上执行；<span class="fn">storage_save</span> 成功才替换主表。</p></div></div>
+          <div class="prac" data-step="1" data-anim="left"><span class="ic"><svg class="ic-s"><use href="#i-db"/></svg></span><div><b>原子持久化</b><p>CSV 写临时文件 + POSIX 写锁 + fsync + rename 替换；启动时逐行有序插入恢复，非法行跳过并告警。</p></div></div>
+          <div class="prac" data-step="1" data-anim="left"><span class="ic"><svg class="ic-s"><use href="#i-shield"/></svg></span><div><b>健壮性边界</b><p>请求头 ≤ 16 KiB、正文 ≤ 1 MiB、5 s 超时、忽略 SIGPIPE；UTF-8 百分号解码；CORS 头。</p></div></div>
+        </div>
+        <div class="tests">
+          <div class="tgroup" data-step="2" data-anim="right"><div class="th"><b>插入与顺序表</b><span>7 项</span></div><p>空表插入与哨兵轨迹 · 极值插入计数与轨迹截断 · 随机 1000 条仍降序 · 并列名次 1, 2, 2, 4 · 满表拒绝 · 删除前移 · 修改后重插</p></div>
+          <div class="tgroup" data-step="2" data-anim="right"><div class="th"><b>排序</b><span>2 项</span></div><p>4 种分布 × 5 种规模，两种排序逐项一致 · 已降序输入比较 n − 1 次、移动 0 次</p></div>
+          <div class="tgroup" data-step="2" data-anim="right"><div class="th"><b>查找与增长</b><span>2 项</span></div><p>命中 / 未命中计数与联想顺序 · 增长榜排除缺失值并保持主表顺序</p></div>
+          <div class="tgroup" data-step="2" data-anim="right"><div class="th"><b>解析与存储</b><span>4 项</span></div><p>JSON 中文、代理对、整型精度与畸形输入 · 中文 URL 解码与非法编码 · CSV 往返与非法行跳过 · 名称 UTF-8 与吞吐量边界</p></div>
+          <div class="badges" data-step="3">
+            <span class="badge-ok"><svg class="ic-s"><use href="#i-check"/></svg>make test · 15 / 15 通过</span>
+            <span class="badge-ok"><svg class="ic-s"><use href="#i-shield"/></svg>ASan + UBSan 无报错</span>
+            <span class="badge-ok"><svg class="ic-s"><use href="#i-term"/></svg>curl 可逐一验证 13 个接口</span>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>工程上三个关键词：零依赖、事务、原子。写操作先在副本上做，存盘成功才发布；CSV 用「临时文件 + 写锁 + fsync + rename」保证不会写坏。</p>
+        <p>测试是纯断言、无网络的 15 个用例，覆盖算法边界、JSON / URL / CSV 的畸形输入；同一套测试在 ASan + UBSan 下也通过。</p>
+      </aside>
+    </section>
+
+    <!-- ============ 14 规模实验数据 ============ -->
+    <section class="slide" id="s-scale" data-chapter="04" data-chapter-name="验证与总结" data-title="规模实验数据">
+      <div class="eyebrow"><span class="ch">04</span><i class="rule"></i><span>验证与总结 · 实验</span></div>
+      <h2>规模实验：<em>O(n²) 与 O(n log n) 的实测差距</em></h2>
+      <div class="body row" style="margin-top:24px">
+        <div class="card chart" data-step="1" data-anim="left">
+          <div class="chart-head"><b>比较次数随规模 n 的变化</b><span>POST /api/sort/scaling · 随机分布 · 重复 3 次 · 双对数坐标</span></div>
+          <div id="scalingChart"></div>
+        </div>
+        <div class="facts">
+          <div class="fact" data-step="2" data-anim="right"><label>n = 20,000 · 比较次数</label><div class="fv"><span class="t"><b data-count="315016">0</b><small>快速排序</small></span><i>vs</i><span class="s"><b data-count="99890171">0</b><small>直接插入排序</small></span></div><em>≈ 317 倍</em></div>
+          <div class="fact" data-step="2" data-anim="right"><label>n = 20,000 · 平均耗时</label><div class="fv"><span class="t"><b data-count="1.346" data-dec="3">0</b><small>ms · 快速排序</small></span><i>vs</i><span class="s"><b data-count="277.89" data-dec="3">0</b><small>ms · 直接插入排序</small></span></div><em>≈ 206 倍</em></div>
+          <div class="card take" data-step="3" data-anim="right">
+            <h3><span class="ic"><svg class="ic-s"><use href="#i-chart"/></svg></span>结论</h3>
+            <ul>
+              <li>实测曲线与理论参考线吻合：快排贴近 <b>n·log₂n</b>，插入排序贴近 <b>n²/4</b></li>
+              <li>单条录入用<b>有序插入</b> O(n) 维护有序；整体重排用<b>快速排序</b> O(n log n)</li>
+              <li>比较次数比耗时更稳定：它不受机器负载影响，可复现（同种子同序列）</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>双对数坐标下，两条实测曲线几乎和理论参考线重合：快排贴着 n·log₂n，插入排序贴着 n²/4。</p>
+        <p>n = 20,000 时，插入排序比较约 1 亿次、耗时 278 毫秒；快排 31.5 万次、1.35 毫秒，差距约 200 倍。</p>
+        <p>所以系统里的分工很明确：录入时用有序插入维护有序，实验和整体排序用快排。</p>
+      </aside>
+    </section>
+
+    <!-- ============ 15 总结与展望 ============ -->
+    <section class="slide" id="s-sum" data-chapter="04" data-chapter-name="验证与总结" data-title="总结与展望">
+      <div class="eyebrow"><span class="ch">04</span><i class="rule"></i><span>验证与总结</span></div>
+      <h2>总结：<em>六个目标全部达成</em>，三点可以继续做</h2>
+      <div class="body sum-body" style="margin-top:26px">
+        <div class="grid g3" style="align-items:start">
+        <div class="card sum" data-step="1">
+          <h3><span class="ic t"><svg class="ic-s"><use href="#i-check"/></svg></span>目标达成</h3>
+          <ul class="ck">
+            <li><span class="check"><svg class="ic-s"><use href="#i-check"/></svg></span><span><b>G1</b> 顺序表 + 哨兵，容量 2,000</span></li>
+            <li><span class="check"><svg class="ic-s"><use href="#i-check"/></svg></span><span><b>G2</b> 快排 vs 插入排序：比较 / 移动 / 耗时 + 结果一致</span></li>
+            <li><span class="check"><svg class="ic-s"><use href="#i-check"/></svg></span><span><b>G3</b> 有序直接插入，榜单始终降序</span></li>
+            <li><span class="check"><svg class="ic-s"><use href="#i-check"/></svg></span><span><b>G4</b> 按名称查询：吞吐量、并列名次、比较次数</span></li>
+            <li><span class="check"><svg class="ic-s"><use href="#i-check"/></svg></span><span><b>G5</b> 增长榜在副本上排序，不扰动主表</span></li>
+            <li><span class="check"><svg class="ic-s"><use href="#i-check"/></svg></span><span><b>G6</b> 六个页面 + 插入过程可视化 + Mock 降级</span></li>
+          </ul>
+        </div>
+        <div class="card sum" data-step="2">
+          <h3><span class="ic"><svg class="ic-s"><use href="#i-zap"/></svg></span>项目亮点</h3>
+          <ul class="hl-list">
+            <li><b>计数可解释</b>一次 <span class="fn">terminal_before</span> 记一次比较，写入正式表位记一次移动；相同种子得到相同序列，实验可复现。</li>
+            <li><b>轨迹驱动动画</b>后端记录每一步比较、后移、落位，前端逐帧回放，算法过程看得见。</li>
+            <li><b>零依赖可移植</b>只用 C 标准库与 POSIX Socket，macOS / Linux 下 <span class="fn">make</span> 即可编译运行。</li>
+          </ul>
+        </div>
+        <div class="card sum" data-step="3">
+          <h3><span class="ic s"><svg class="ic-s"><use href="#i-arrow"/></svg></span>后续展望</h3>
+          <ul class="hl-list">
+            <li><b>名称索引表</b>再按名称建一张有序索引表并用折半查找，查找降到 O(log n)；代价是插入要同时维护两张表。</li>
+            <li><b>并发与连接池</b>当前单线程适合教学；生产环境需要线程池与读写锁。</li>
+            <li><b>实时同步</b>用 WebSocket 推送榜单变化，多端同时录入时保持一致。</li>
+          </ul>
+        </div>
+        </div>
+        <div class="recap" data-step="3">
+          <div><b>2,663</b><span>行 C 源码</span></div>
+          <div><b>8,447</b><span>行前端源码</span></div>
+          <div><b>13</b><span>个 HTTP 接口</span></div>
+          <div><b>15</b><span>项单元测试</span></div>
+          <div><b>2,000</b><span>条顺序表容量</span></div>
+          <div><b>206×</b><span>n = 20,000 时快排的耗时优势</span></div>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>六个目标逐一对应前面的页面，全部达成。</p>
+        <p>三个亮点：计数规则可解释、算法过程可视化、零依赖可移植。</p>
+        <p>展望里最值得做的是名称索引表——把查找从 O(n) 降到 O(log n)，但插入时要多维护一张表，这是典型的时空权衡。</p>
+      </aside>
+    </section>
+
+    <!-- ============ 16 结尾 ============ -->
+    <section class="slide end" id="s-end" data-chapter="04" data-chapter-name="验证与总结" data-title="谢谢观看">
+      <div class="end-in">
+        <div class="end-kicker" data-step="0">THANKS · Q &amp; A</div>
+        <h1 data-step="0">谢谢观看</h1>
+        <p class="end-sub" data-step="0">PortRank · 港口货物吞吐量统计与排名系统</p>
+        <div class="end-chips" data-step="0">
+          <span class="tag o"><i class="dot"></i>2,663 行 C</span>
+          <span class="tag s"><i class="dot"></i>8,447 行 TypeScript</span>
+          <span class="tag t"><i class="dot"></i>13 个 HTTP 接口</span>
+          <span class="tag"><i class="dot"></i>15 项测试全部通过</span>
+          <span class="tag g"><i class="dot"></i>n = 20,000 时快排快约 206 倍</span>
+        </div>
+        <p class="end-keys" data-step="0">按 <kbd>O</kbd> 打开幻灯片导航 · 按 <kbd>Home</kbd> 回到封面</p>
+      </div>
+      <aside class="notes">
+        <p>留出提问时间。常见问题：为什么不用折半查找？为什么快排不稳定还能和插入排序逐项比对？为什么选单线程？</p>
+      </aside>
+    </section>
+<!--@NEXT-->
+  </div>
+
+  <div class="chrome">
+    <div class="brand">
+      <svg viewBox="0 0 48 48"><rect x="2" y="2" width="44" height="44" rx="12" fill="rgba(255,138,61,.12)" stroke="rgba(255,138,61,.45)"/><rect x="11" y="13" width="26" height="7" rx="2" fill="#ff8a3d"/><rect x="11" y="23" width="17" height="7" rx="2" fill="#2dd4bf"/><path d="M9 37c3-3 6-3 9 0s6 3 9 0 6-3 9 0" stroke="#38bdf8" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+      PortRank
+    </div>
+    <div class="chapter" id="chapter"></div>
+    <div class="progress"><i id="bar"></i></div>
+    <div class="counter"><b id="cur">01</b> / <span id="total">16</span></div>
+    <div class="hint"><kbd>→</kbd><kbd>空格</kbd> 翻页 · <kbd>O</kbd> 导航 · <kbd>N</kbd> 备注 · <kbd>F</kbd> 全屏</div>
+  </div>
+  <div id="notes"><div class="notes-title">演讲备注</div><div class="notes-body"></div></div>
+</div>
+</div>
+
+<script>
+/* ============================================================
+   有序直接插入 · 逐步演示（与幻灯片步骤同步）
+   ============================================================ */
+(function(){
+  var root=document.getElementById('insertDemo'); if(!root)return;
+  var $=function(s,r){return (r||root).querySelector(s)};
+  var $$=function(s,r){return Array.prototype.slice.call((r||root).querySelectorAll(s))};
+  var vals=[9850,8630,7240,6580,6120,5760], NEW=7000;
+  var cells=$$('.id-cell[data-v]'), el=$('.id-new'), tag=$('.tag-e'), ptr=$('.id-ptr'), ix=$$('.id-ixrow span');
+  var arc=$('.id-arc'), arcPath=$('.id-arc path'), bubble=$('.id-bubble');
+  var cCmp=$('[data-k=cmp]'), cMov=$('[data-k=mov]'), cPos=$('[data-k=pos]');
+  var capNo=$('.id-cap b'), capTx=$('.id-cap span');
+  var token=0, cmp=0, mov=0, phase=0;
+
+  function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+  function pos(e,p){e.style.setProperty('--pos',p)}
+  function bump(e){e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop')}
+  function setCap(no,tx){capNo.textContent=no;capTx.textContent=tx}
+  function fmt(n){return n.toLocaleString('en-US')}
+  function snap(){cells.forEach(function(c){c.style.transition='none'});el.style.transition='none';ptr.style.transition='none'}
+  function unsnap(){void el.offsetWidth;cells.forEach(function(c){c.style.transition=''});el.style.transition='';ptr.style.transition=''}
+
+  function reset(){
+    cmp=0;mov=0;
+    cells.forEach(function(c,i){pos(c,i+1);c.classList.remove('cmp','stop')});
+    el.classList.remove('drop','cmp');el.style.animation='';pos(el,7);el.style.setProperty('--row',0);
+    tag.style.opacity=1;
+    pos(ptr,6);ptr.style.opacity=0;
+    arc.classList.remove('on');bubble.classList.remove('on');
+    ix.forEach(function(s){s.classList.remove('on')});
+    cCmp.textContent='0';cMov.textContent='0';cPos.textContent='待定';cPos.classList.add('pending');
+    setCap('…','已有 6 个码头按吞吐量降序排列；新元素 e = 7,000 万吨等待插入');
+  }
+  function showArc(i,res){
+    var x0=44,x1=i*88+44;
+    arcPath.setAttribute('d','M'+x0+',74 C'+(x0+18)+',6 '+(x1-18)+',6 '+x1+',74');
+    arc.classList.add('on');
+    bubble.style.setProperty('--mx',i/2);
+    bubble.innerHTML=fmt(NEW)+' <span class="'+(res?'y':'n')+'">'+(res?'&gt;':'&lt;')+'</span> '+fmt(vals[i-1])+' ? <span class="'+(res?'y':'n')+'">'+(res?'是 → 后移':'否 → 停止')+'</span>';
+    bubble.classList.add('on');
+  }
+  /* 三个阶段的目标状态：哨兵 → 扫描结束 → 落位 */
+  function toSentinel(){tag.style.opacity=0;pos(el,0);el.style.setProperty('--row',1)}
+  function clearMarks(){cells.forEach(function(c){c.classList.remove('cmp')});el.classList.remove('cmp')}
+  function toScanned(){
+    clearMarks();
+    pos(cells[5],7);pos(cells[4],6);pos(cells[3],5);
+    cmp=4;mov=3;cCmp.textContent=4;cMov.textContent=3;
+    cells[2].classList.add('stop');el.classList.remove('cmp');
+    pos(ptr,3);ptr.style.opacity=1;
+    ix.forEach(function(s){s.classList.remove('on')});ix[3].classList.add('on');ix[0].classList.add('on');
+    showArc(3,false);
+    setCap('②','i = 3：7,000 < 7,240，e 不应排在前 → 循环结束');
+  }
+  function toPlaced(){
+    clearMarks();
+    pos(el,4);el.style.setProperty('--row',1);
+    ptr.style.opacity=0;ix.forEach(function(s){s.classList.remove('on')});ix[4].classList.add('on');
+    bubble.classList.remove('on');arc.classList.remove('on');
+    setCap('③','data[i+1] ← data[0]：新元素落位到第 4 位，length + 1');
+  }
+  function countersPlaced(){mov=4;cMov.textContent=4;cPos.textContent='4';cPos.classList.remove('pending')}
+  function instant(){snap();toSentinel();toScanned();toPlaced();countersPlaced();unsnap();phase=3}
+
+  async function scanAnim(t){
+    setCap('②','从表尾 i = 6 向前比较：e 应排在前 → data[i] 后移一格');
+    ptr.style.opacity=1;
+    for(var i=6;i>=1;i--){
+      if(t!==token)return;
+      pos(ptr,i);ix[i].classList.add('on');ix[0].classList.add('on');
+      cells[i-1].classList.add('cmp');el.classList.add('cmp');
+      var res=NEW>vals[i-1];
+      showArc(i,res);
+      cCmp.textContent=++cmp;bump(cCmp);
+      await wait(950);if(t!==token)return;
+      cells[i-1].classList.remove('cmp');
+      if(!res){cells[i-1].classList.add('stop');el.classList.remove('cmp');break}
+      pos(cells[i-1],i+1);cMov.textContent=++mov;bump(cMov);
+      await wait(600);if(t!==token)return;
+      bubble.classList.remove('on');arc.classList.remove('on');
+      await wait(180);
+    }
+    if(t===token)setCap('②','i = 3：7,000 < 7,240，e 不应排在前 → 循环结束');
+  }
+  async function placeAnim(t){
+    toPlaced();
+    el.style.setProperty('--pm',2);el.style.setProperty('--p1',4);
+    el.classList.add('drop');
+    await wait(1000);if(t!==token)return;
+    countersPlaced();bump(cMov);bump(cPos);
+  }
+  /* n：幻灯片当前步骤。向前推进时从上一阶段的末尾状态继续，向后退时整段重放。 */
+  async function go(n){
+    var t=++token;
+    if(n<=phase){reset();phase=0}
+    if(n===0){phase=0;return}
+    if(n===1){
+      phase=1;
+      setCap('①','L.data[0] ← e：先把新元素放进哨兵位');
+      toSentinel();
+      await wait(800);return;
+    }
+    if(phase<1){snap();toSentinel();unsnap()}
+    if(n===2){phase=2;await scanAnim(t);return}
+    snap();toScanned();unsnap();
+    phase=3;
+    await placeAnim(t);
+  }
+  window.PRHooks=window.PRHooks||{};
+  window.PRHooks['s-insert']={
+    step:function(n,sl,final){ if(final){token++;reset();instant()} else go(n) },
+    leave:function(){token++}
+  };
+})();
+</script>
+<script>
+/* ============================================================
+   规模实验曲线（数据来自 POST /api/sort/scaling 的实测结果）
+   ============================================================ */
+(function(){
+  var host=document.getElementById('scalingChart'); if(!host)return;
+  var n=[100,500,1000,2000,5000,10000,20000];
+  var quick=[664,4734,10632,25219,68399,143466,315016];
+  var ins=[2722,61216,239724,988365,6241978,25081822,99890171];
+  var nlog=[664.386,4482.892,9965.784,21931.569,61438.562,132877.124,285754.248];
+  var nsq=[2500,62500,250000,1000000,6250000,25000000,100000000];
+  var W=880,H=596,L=70,R=140,T=30,B=62,x0=2,x1=Math.log10(20000),y0=2.5,y1=8.1;
+  function X(v){return L+(Math.log10(v)-x0)/(x1-x0)*(W-L-R)}
+  function Y(v){return H-B-(Math.log10(v)-y0)/(y1-y0)*(H-B-T)}
+  function P(a){return a.map(function(v,i){return (i?'L':'M')+X(n[i]).toFixed(1)+','+Y(v).toFixed(1)}).join(' ')}
+  function f(v){return v>=1e6?(v/1e6)+'M':v>=1e3?(v/1e3)+'K':''+v}
+  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="比较次数随规模变化的双对数曲线">';
+  for(var e=3;e<=8;e++){
+    var y=Y(Math.pow(10,e));
+    s+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'"/>';
+    s+='<text class="tick" x="'+(L-12)+'" y="'+(y+4).toFixed(1)+'" text-anchor="end">'+f(Math.pow(10,e))+'</text>';
+  }
+  n.forEach(function(v){
+    var x=X(v).toFixed(1);
+    s+='<line class="grid v" x1="'+x+'" x2="'+x+'" y1="'+T+'" y2="'+(H-B)+'"/>';
+    s+='<text class="tick" x="'+x+'" y="'+(H-B+22)+'" text-anchor="middle">'+f(v)+'</text>';
+  });
+  s+='<text class="axis" x="'+(W-R)+'" y="'+(H-8)+'" text-anchor="end">规模 n（对数坐标）</text>';
+  s+='<text class="axis" x="'+(L-52)+'" y="'+(T-12)+'">比较次数（对数坐标）</text>';
+  s+='<path class="ref" d="'+P(nsq)+'"/><path class="ref" d="'+P(nlog)+'"/>';
+  s+='<path class="draw ins" pathLength="1" d="'+P(ins)+'"/><path class="draw quick" pathLength="1" d="'+P(quick)+'"/>';
+  quick.forEach(function(v,i){s+='<circle class="dot quick" cx="'+X(n[i]).toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="4.5" style="--i:'+i+'"/>'});
+  ins.forEach(function(v,i){s+='<circle class="dot ins" cx="'+X(n[i]).toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="4.5" style="--i:'+i+'"/>'});
+  var xr=(X(20000)+12).toFixed(1);
+  s+='<text class="lab ins" x="'+xr+'" y="'+(Y(ins[6])-6).toFixed(1)+'">直接插入排序</text>';
+  s+='<text class="lab ref" x="'+xr+'" y="'+(Y(nsq[6])+18).toFixed(1)+'">n²/4 理论</text>';
+  s+='<text class="lab quick" x="'+xr+'" y="'+(Y(quick[6])-6).toFixed(1)+'">快速排序</text>';
+  s+='<text class="lab ref" x="'+xr+'" y="'+(Y(nlog[6])+18).toFixed(1)+'">n·log₂n 理论</text>';
+  host.innerHTML=s+'</svg>';
+})();
+</script>
+<script>
+/* ============================================================
+   幻灯片引擎：缩放、分步揭示、代码高亮、导航、备注、缩略图
+   ============================================================ */
+(function(){
+'use strict';
+var $=function(s,r){return (r||document).querySelector(s)};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+var stage=$('#stage'), slides=$$('.slide'), N=slides.length;
+var hooks=window.PRHooks||{};
+var cur=-1, step=0, ov=false;
+
+function fit(){stage.style.setProperty('--s',Math.min(window.innerWidth/1600,window.innerHeight/900));}
+window.addEventListener('resize',fit);fit();
+
+/* ---------- background: beacons + waves ---------- */
+(function(){
+  var b=$('#beacons'), tones=['var(--accent)','var(--teal)','var(--sky)'];
+  for(var i=0;i<26;i++){
+    var d=document.createElement('i'); d.className='beacon';
+    d.style.left=((i*37+11)%100)+'%'; d.style.top=((i*53+7)%56)+'%';
+    d.style.setProperty('--c',tones[i%3]); d.style.setProperty('--dur',(3.2+(i%5)*.9)+'s');
+    d.style.animationDelay=(-(i*.7))+'s'; b.appendChild(d);
+  }
+  var W=[[110,26,'rgba(56,189,248,.07)'],[150,34,'rgba(45,212,191,.06)'],[196,22,'rgba(255,138,61,.06)']];
+  $$('.wave-track path').forEach(function(p,i){
+    var w=W[i]; if(!w)return;
+    var P=800,base=w[0],A=w[1],d='M0,'+base,x=0;
+    for(var k=0;k<4;k++){d+=' Q'+(x+P/4)+','+(base-2*A)+' '+(x+P/2)+','+base+' T'+(x+P)+','+base;x+=P;}
+    p.setAttribute('d',d+' L3200,320 L0,320 Z'); p.setAttribute('fill',w[2]);
+  });
+})();
+
+/* ---------- code highlight ---------- */
+var KW={};
+('if else while for do return typedef struct enum union static const int long char double float void unsigned signed sizeof break continue switch case default goto extern inline NULL true false null export function let await async type interface class new import from as').split(' ').forEach(function(k){KW[k]=1});
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+var RE=/(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(^[ \t]*#[^\n]*)|(\b0[xX][0-9a-fA-F]+\b|\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?[A-Za-z]*\b)|([A-Za-z_$][\w$]*)/gm;
+function tokenize(src){
+  var out=[],last=0,m;
+  RE.lastIndex=0;
+  while((m=RE.exec(src))){
+    if(m.index>last)out.push([src.slice(last,m.index),'']);
+    var cls='';
+    if(m[1])cls='c'; else if(m[2])cls='s'; else if(m[3])cls='p'; else if(m[4])cls='n';
+    else{
+      var id=m[5];
+      if(KW[id])cls='k';
+      else if(/^[A-Z][A-Z0-9_]*$/.test(id))cls='v';
+      else if(/^[A-Z]/.test(id))cls='t';
+      else if(/^\s*\(/.test(src.slice(RE.lastIndex)))cls='f';
+    }
+    out.push([m[0],cls]); last=RE.lastIndex;
+  }
+  if(last<src.length)out.push([src.slice(last),'']);
+  return out;
+}
+function ranges(s){return s.split(',').map(function(r){var p=r.split('-');return [parseInt(p[0],10),parseInt(p[1]||p[0],10)]});}
+function renderCode(pre){
+  var sc=pre.querySelector('script[type="text/plain"]'); if(!sc)return;
+  var src=sc.textContent.replace(/^\n/,'').replace(/\s+$/,'');
+  var lines=[[]];
+  tokenize(src).forEach(function(tk){
+    tk[0].split('\n').forEach(function(p,i){ if(i>0)lines.push([]); if(p!=='')lines[lines.length-1].push([p,tk[1]]); });
+  });
+  var html=lines.map(function(ln,i){
+    return '<span class="ln" data-n="'+(i+1)+'">'+ln.map(function(t){return t[1]?'<span class="t-'+t[1]+'">'+esc(t[0])+'</span>':esc(t[0])}).join('')+'</span>';
+  }).join('');
+  pre.innerHTML=html;
+  if(pre.dataset.hl)mark(pre,ranges(pre.dataset.hl));
+  if(pre.dataset.hlSteps){
+    pre._hl={};
+    pre.dataset.hlSteps.split(';').forEach(function(s){var p=s.split(':');pre._hl[p[0]]=p[1]});
+  }
+}
+function mark(pre,rs){
+  $$('.ln',pre).forEach(function(l){var k=parseInt(l.dataset.n,10);rs.forEach(function(r){if(k>=r[0]&&k<=r[1])l.classList.add('hl')})});
+}
+function applyHl(pre,n){
+  if(!pre._hl)return;
+  var keys=Object.keys(pre._hl).map(Number).filter(function(k){return k<=n}).sort(function(a,b){return a-b});
+  $$('.ln',pre).forEach(function(l){l.classList.remove('hl')});
+  if(keys.length)mark(pre,ranges(pre._hl[keys[keys.length-1]]));
+}
+$$('pre.code').forEach(renderCode);
+
+/* ---------- count-up ---------- */
+function fmt(v,dec,sep){return sep?v.toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec}):v.toFixed(dec)}
+function countUp(el,instant){
+  var target=parseFloat(el.dataset.count),dec=parseInt(el.dataset.dec||'0',10),sep=el.dataset.sep!=='0';
+  var dur=instant?0:parseInt(el.dataset.dur||'1200',10);
+  if(el._raf)cancelAnimationFrame(el._raf);
+  if(!dur){el.textContent=fmt(target,dec,sep);return}
+  var t0=performance.now();
+  (function tick(t){
+    var p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,4);
+    el.textContent=fmt(target*e,dec,sep);
+    if(p<1)el._raf=requestAnimationFrame(tick);
+  })(t0);
+}
+function reveal(el,instant){
+  if(el.hasAttribute('data-count'))countUp(el,instant);
+  $$('[data-count]',el).forEach(function(c){countUp(c,instant)});
+}
+function conceal(el){
+  [].concat(el.hasAttribute('data-count')?[el]:[],$$('[data-count]',el)).forEach(function(c){
+    if(c._raf)cancelAnimationFrame(c._raf);
+    c.textContent=fmt(0,parseInt(c.dataset.dec||'0',10),c.dataset.sep!=='0');
+  });
+}
+
+/* ---------- steps ---------- */
+function paint(sl,n,instant){
+  $$('[data-step]',sl).forEach(function(el){
+    var k=parseInt(el.dataset.step,10)||0,on=k<=n,had=el.classList.contains('on');
+    if(on&&!had){el.classList.add('on');reveal(el,instant)}
+    else if(!on&&had){el.classList.remove('on');conceal(el)}
+  });
+  $$('pre[data-hl-steps]',sl).forEach(function(p){applyHl(p,n)});
+}
+function hook(sl,type,n,final){var h=hooks[sl.id];if(h&&h[type]){try{h[type](n,sl,!!final)}catch(e){console.error(e)}}}
+function pad(n){return (n<10?'0':'')+n}
+
+function chrome(){
+  var sl=slides[cur];
+  $('#bar').style.width=((cur+1)/N*100)+'%';
+  $('#cur').textContent=pad(cur+1); $('#total').textContent=pad(N);
+  var ch=sl.dataset.chapter;
+  $('#chapter').innerHTML=ch?'<b>'+ch+'</b>'+sl.dataset.chapterName:'';
+  var nt=$('.notes',sl);
+  $('#notes .notes-body').innerHTML=nt?nt.innerHTML:'<p><em>这一页没有备注。</em></p>';
+  document.title=(sl.dataset.title?sl.dataset.title+' · ':'')+'PortRank 港口吞吐量排名系统';
+  if(history.replaceState)history.replaceState(null,'','#'+(cur+1));
+  $$('.slide-wrap').forEach(function(w,i){w.classList.toggle('cur',i===cur)});
+}
+function go(i,final){
+  i=Math.max(0,Math.min(N-1,i));
+  if(i===cur)return;
+  var old=slides[cur],neu=slides[i];
+  slides.forEach(function(s){s.classList.remove('leaving')});
+  if(old){old.classList.remove('active');old.classList.add('leaving');hook(old,'leave',0,false)}
+  cur=i; step=final?neu._max:0;
+  neu.classList.add('active');
+  paint(neu,step,false);
+  hook(neu,'step',step,final);
+  document.body.classList.add('moved');
+  chrome();
+}
+function next(){
+  var sl=slides[cur];
+  if(step<sl._max){step++;paint(sl,step,false);hook(sl,'step',step,false)}
+  else if(cur<N-1)go(cur+1,false);
+}
+function prev(){
+  var sl=slides[cur];
+  if(step>0){step--;paint(sl,step,false);hook(sl,'step',step,false)}
+  else if(cur>0)go(cur-1,true);
+}
+
+/* ---------- overview ---------- */
+function overview(on){
+  ov=on===undefined?!ov:on;
+  stage.classList.toggle('overview',ov);
+  document.body.classList.toggle('ov',ov);
+  slides.forEach(function(sl){ if(ov)paint(sl,sl._max,true); else paint(sl,sl===slides[cur]?step:0,true) });
+}
+
+/* ---------- init slides ---------- */
+slides.forEach(function(sl,i){
+  var groups={},max=0;
+  $$('[data-step]',sl).forEach(function(el){
+    var k=parseInt(el.dataset.step,10)||0;
+    (groups[k]=groups[k]||[]).push(el);
+    if(k>max)max=k;
+  });
+  Object.keys(groups).forEach(function(k){groups[k].forEach(function(el,j){el.style.setProperty('--d',Math.min(j,8))})});
+  sl._max=max;
+  var w=document.createElement('div'); w.className='slide-wrap'; w.dataset.n=pad(i+1);
+  sl.parentNode.insertBefore(w,sl); w.appendChild(sl);
+  w.addEventListener('click',function(e){ if(ov){e.stopPropagation();overview(false);go(i,false)} });
+});
+
+/* ---------- input ---------- */
+document.addEventListener('keydown',function(e){
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  var k=e.key;
+  if(ov){ if(k==='Escape'||k==='o'||k==='O'){overview(false);e.preventDefault()} return }
+  switch(k){
+    case 'ArrowRight': case 'ArrowDown': case ' ': case 'PageDown': case 'Enter': case 'l': case 'j': next(); break;
+    case 'ArrowLeft': case 'ArrowUp': case 'PageUp': case 'Backspace': case 'h': case 'k': prev(); break;
+    case 'Home': go(0,false); break;
+    case 'End': go(N-1,true); break;
+    case 'o': case 'O': case 'Escape': overview(true); break;
+    case 'n': case 'N': document.body.classList.toggle('show-notes'); break;
+    case 'f': case 'F':
+      if(document.fullscreenElement)document.exitFullscreen();
+      else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();
+      break;
+    default: return;
+  }
+  e.preventDefault();
+});
+stage.addEventListener('click',function(e){
+  if(ov)return;
+  if(e.target.closest('[data-noclick],button,a,input,#notes'))return;
+  next();
+});
+var tx=0,ty=0;
+stage.addEventListener('touchstart',function(e){tx=e.changedTouches[0].clientX;ty=e.changedTouches[0].clientY},{passive:true});
+stage.addEventListener('touchend',function(e){
+  var dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
+  if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)){ dx<0?next():prev() }
+},{passive:true});
+window.addEventListener('hashchange',function(){
+  var n=parseInt(location.hash.slice(1),10);
+  if(n>=1&&n<=N&&n-1!==cur){overview(false);go(n-1,false)}
+});
+/* 导出 PDF / 打印时：每一页都显示为最终状态 */
+function printMode(){slides.forEach(function(sl){paint(sl,sl._max,true);hook(sl,'step',sl._max,true)})}
+window.addEventListener('beforeprint',printMode);
+
+/* ---------- boot ---------- */
+var start=parseInt(location.hash.slice(1),10);
+go(start>=1&&start<=N?start-1:0,false);
+document.body.classList.remove('moved');
+window.PR={go:go,next:next,prev:prev,overview:overview,printMode:printMode,slides:slides,
+  state:function(){return{cur:cur,step:step,max:slides[cur]._max,N:N}}};
+})();
+</script>
+</body>
+</html>

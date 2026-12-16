@@ -1,0 +1,281 @@
+/* frontend/src/styles/globals.css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-bg0 font-sans text-body text-text1;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  /* 焦点环：2px 航标蓝外描边 */
+  :focus-visible {
+    outline: 2px solid var(--sky);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgb(var(--accent-rgb) / 0.3);
+    color: var(--text-1);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--border-rgb) / 0.18);
+    background-clip: content-box;
+    border: 3px solid transparent;
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--border-rgb) / 0.32);
+    background-clip: content-box;
+  }
+}
+
+@layer components {
+  /* 数字：一律等宽 + 等宽数字 */
+  .num {
+    @apply font-mono tabular-nums;
+  }
+
+  /* 毛玻璃卡片：顶部一条高光边，像被码头灯照到 */
+  .glass {
+    @apply relative rounded-card border border-line bg-surface shadow-card backdrop-blur-xl;
+  }
+
+  .glass::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(var(--border-rgb) / 0.5) 50%,
+      transparent 100%
+    );
+    pointer-events: none;
+  }
+
+  /* 可交互的卡片：悬停时描边提亮 + 一圈青色微光 */
+  .glass-hover {
+    transition:
+      border-color 200ms ease,
+      box-shadow 200ms ease,
+      transform 200ms ease;
+  }
+
+  .glass-hover:hover {
+    border-color: var(--border-strong);
+    box-shadow:
+      var(--shadow-card),
+      0 0 0 1px rgb(var(--border-rgb) / 0.06),
+      0 28px 56px -30px rgb(var(--teal-rgb) / 0.35);
+  }
+
+  /* 集装箱侧板的竖向波纹 */
+  .container-wall {
+    background-image: repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.06) 0px,
+      rgb(255 255 255 / 0.06) 1px,
+      transparent 1px,
+      transparent 7px
+    );
+  }
+
+  /* 奖牌色渐变文字 */
+  .medal-text {
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* 关键数字：白 → 航标蓝的渐变文字 */
+  .text-gradient {
+    background-image: linear-gradient(180deg, #ffffff 0%, rgb(var(--sky-rgb) / 0.72) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* 品牌字：集装箱橙渐变文字 */
+  .text-gradient-accent {
+    background-image: linear-gradient(180deg, #ffc093 0%, #ff8a3d 55%, #d9641c 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* 主按钮：悬停时一道高光扫过 */
+  .btn-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-shimmer::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -130%;
+    width: 60%;
+    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.42), transparent);
+    transform: skewX(-20deg);
+    transition: left 650ms var(--ease-out);
+    pointer-events: none;
+  }
+
+  .btn-shimmer:hover::after {
+    left: 150%;
+  }
+}
+
+/* 底部波浪：整条轨道向左平移半个周期，首尾相接 */
+@keyframes wave-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.wave-track {
+  animation: wave-drift var(--wave-duration, 24s) linear infinite;
+  will-change: transform;
+}
+
+/* 远处的航标灯：缓慢明灭 + 轻微漂移 */
+@keyframes beacon-twinkle {
+  0%,
+  100% {
+    opacity: 0.12;
+    transform: translate3d(0, 0, 0) scale(0.85);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translate3d(7px, -5px, 0) scale(1.2);
+  }
+}
+
+.beacon-light {
+  animation: beacon-twinkle 6s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+/* 入场动画：锚点描边（path 上设了 pathLength="1"，所以虚线长度归一化为 1） */
+@keyframes intro-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.intro-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: intro-draw 0.7s ease-in-out 0.45s forwards;
+}
+
+/* 滑块 */
+input[type='range'].pr-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  width: 100%;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range'].pr-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--range-progress, 0%),
+    rgb(var(--border-rgb) / 0.18) var(--range-progress, 0%)
+  );
+}
+
+input[type='range'].pr-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -5px;
+  height: 14px;
+  width: 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  border: 2px solid var(--bg-1);
+  box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.55);
+  transition: transform 120ms ease;
+}
+
+input[type='range'].pr-range:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+input[type='range'].pr-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--range-progress, 0%),
+    rgb(var(--border-rgb) / 0.18) var(--range-progress, 0%)
+  );
+}
+
+input[type='range'].pr-range::-moz-range-thumb {
+  height: 14px;
+  width: 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  border: 2px solid var(--bg-1);
+}
+
+/* 尊重系统的"减少动态效果"设置 */
+@media (prefers-reduced-motion: reduce) {
+  .wave-track,
+  .beacon-light,
+  .animate-shimmer,
+  .animate-breathe,
+  .animate-ripple {
+    animation: none !important;
+  }
+
+  .btn-shimmer::after {
+    display: none;
+  }
+
+  * {
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,4 @@
+# frontend/.prettierignore
+dist
+node_modules
+pnpm-lock.yaml
